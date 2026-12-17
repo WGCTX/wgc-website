@@ -24,7 +24,7 @@ function start(host) {
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 500);
 
   /* ---------- light ---------- */
-  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x1a2234, 1.5));
+  scene.add(new THREE.HemisphereLight(0xeef1f4, 0x1e2024, 1.5));
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
   sun.position.set(30, 50, 26);
   sun.castShadow = true;
@@ -32,14 +32,14 @@ function start(host) {
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
   sun.shadow.bias = -0.0006;
   scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x3ccbf4, 0.9);
+  const rim = new THREE.DirectionalLight(0xdfe6ee, 0.8);
   rim.position.set(-40, 20, -30);
   scene.add(rim);
 
   /* ---------- materials ---------- */
   const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0, ...o });
   const mat = {
-    ground: M(0x131c30, { roughness: 1 }),
+    ground: M(0x1c1f23, { roughness: 1 }),
     soil: M(0x5a4231, { roughness: 1 }),
     concrete: M(0xb4b8bf),
     lumber: M(0xd9a066, { roughness: 0.7 }),
@@ -57,7 +57,7 @@ function start(host) {
     hot: M(0xf47b20, { roughness: 0.4 }),
     wire: M(0xf2c94c, { roughness: 0.5 }),
     duct: M(0xa9b4c4, { metalness: 0.7, roughness: 0.35 }),
-    box: M(0x3ccbf4),
+    box: M(0xb4bec8),
     vent: M(0x7d8593),
     plant: M(0x3f8f5e, { roughness: 0.9 }),
     plant2: M(0x2f7a4f, { roughness: 0.9 }),
@@ -114,7 +114,7 @@ function start(host) {
   ground.position.y = -0.62;
   ground.receiveShadow = true;
   scene.add(ground);
-  const grid = new THREE.GridHelper(140, 70, 0x3ccbf4, 0x3ccbf4);
+  const grid = new THREE.GridHelper(140, 70, 0xb4bec8, 0xb4bec8);
   grid.material.transparent = true;
   grid.material.opacity = 0.08;
   grid.position.y = -0.6;
@@ -131,7 +131,7 @@ function start(host) {
     ), 0, "drop", 3);
   });
   // string lines on the building corners
-  const line = new THREE.LineBasicMaterial({ color: 0x3ccbf4 });
+  const line = new THREE.LineBasicMaterial({ color: 0xf47b20 });
   const sl = (p, q) => new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p), new THREE.Vector3(...q)]), line);
   add(group(
     sl([-X - 3, 1.9, Z], [X + 3, 1.9, Z]), sl([-X - 3, 1.9, -Z], [X + 3, 1.9, -Z]),

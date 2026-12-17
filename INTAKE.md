@@ -29,23 +29,23 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
   "submittedAt": "2026-12-17T20:15:00.000Z",
   "client": {
     "name": "Maria Lopez", "phone": "(915) 555-0123", "email": "maria@example.com",
-    "contactPref": "call", "address": "1234 Mesa St, El Paso, TX 79912"
+    "company": null, "contactPref": "call", "address": "1234 Mesa St, El Paso, TX 79912"
   },
   "project": {
-    "name": "Lopez – Remodel",
-    "jobType": "remodel",
+    "name": "Lopez – Residential construction",
+    "jobType": "residential",
     "workType": "remodel",
     "buildingType": "residential",
     "propertyType": "residential",
-    "scope": ["Kitchen", "Cabinets & counters"],
+    "scope": ["Kitchen remodel", "Structural modification"],
     "sizeSqft": 250,
-    "description": "Remodel: Kitchen, Cabinets & counters. About 250 sq ft. Open up the wall to the dining room.",
+    "description": "Residential construction: Kitchen remodel, Structural modification. About 250 sq ft. Open up the wall to the dining room.",
     "customerNotes": "Open up the wall to the dining room.",
     "address": { "street": "1234 Mesa St", "city": "El Paso", "state": "TX", "zip": "79912" },
     "addressLine": "1234 Mesa St, El Paso, TX 79912",
     "timeline": "1-3mo",
     "emergency": false,
-    "budgetRange": "10-50k",
+    "budgetRange": "25-100k",
     "status": "lead"
   },
   "attachments": [{ "name": "kitchen.jpg", "size": 812345, "type": "image/jpeg" }],
@@ -59,11 +59,11 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
 | `client.name/phone/email/address` | `clients.name/phone/email/address` |
 | `project.name` | `projects.name` |
 | `project.addressLine` | `projects.address` (map flag via the Census geocoder, DECISIONS #65) |
-| `project.workType` | `projects.work_type` (`new_construction` \| `remodel` \| `renovation` \| `restoration`; website "repair" and "painting" map to `remodel`, original kept in `jobType`) |
+| `project.workType` | `projects.work_type` (`new_construction` \| `remodel` \| `renovation` \| `restoration`; website service lines map: residential/structural/fabrication → `remodel`, commercial → `renovation`, historic → `restoration`, civil → `new_construction`; the original is kept in `jobType`) |
 | `project.buildingType` | `projects.building_type` |
 | `project.description` | `projects.description` |
 | `project.status` | `projects.status = "lead"` |
 | timeline, budget, scope, size, contact pref | no column yet: put in `projects.description` / `events` until fields exist |
 
-Values: `jobType` new · remodel · renovation · restoration · repair · painting.
-`timeline` emergency · asap · 1-3mo · 3-6mo · planning. `budgetRange` under-10k · 10-50k · 50-150k · 150k-plus · unsure.
+Values: `jobType` residential · commercial · historic · civil · structural · fabrication. `propertyType` residential · commercial · multifamily · hospitality · industrial · religious · historic. `address.state` TX · NM.
+`timeline` emergency · asap · 1-3mo · 3-6mo · planning. `budgetRange` under-25k · 25-100k · 100-500k · 500k-plus · unsure.

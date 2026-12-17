@@ -6,7 +6,7 @@
   $("#year").textContent = new Date().getFullYear();
   // on phones "How we build" comes first, so the hero's scroll arrow goes there
   const phone = matchMedia("(max-width:640px)");
-  const hint = () => { $(".scroll-hint").href = phone.matches ? "#build" : "#services"; };
+  const hint = () => { $(".scroll-hint").href = phone.matches ? "#build" : "#divisions"; };
   phone.addEventListener("change", hint); hint();
 
   /* ---------- nav ---------- */
@@ -84,17 +84,17 @@
   let at = 0;
 
   const SCOPE = {
-    new: ["House", "Addition", "Garage / casita", "Commercial building", "Site work & slab", "Have plans already", "Need plans drawn"],
-    remodel: ["Kitchen", "Bathroom", "Basement", "Whole house", "Flooring", "Layout change", "Cabinets & counters"],
-    renovation: ["Whole building", "Interior", "Exterior", "Roof", "Windows & doors", "Electrical / plumbing update", "Built before 1978"],
-    restoration: ["Water damage", "Fire / smoke", "Storm", "Mold", "Foundation", "Insurance claim open"],
-    repair: ["Drain / sewer line", "Slab / foundation", "Roof leak", "Walls / drywall", "Stucco", "Doors / windows", "Other"],
-    painting: ["One room", "Several rooms", "Whole interior", "Ceilings", "Cabinets", "Trim & doors"],
+    residential: ["Home addition / extension", "Complete renovation", "Kitchen remodel", "Bathroom remodel", "Outdoor living space", "Structural modification", "New home", "Other"],
+    commercial: ["Commercial renovation", "Tenant improvement", "Hospitality construction", "Facility improvement", "Building maintenance", "Other"],
+    historic: ["Building rehabilitation", "Architectural preservation", "Hotel restoration", "Interior reconstruction", "Modernize existing systems", "Other"],
+    civil: ["Excavation & trenching", "Underground utilities", "Sanitary sewer", "Site preparation", "Foundations & flatwork", "Retaining walls", "Other"],
+    structural: ["Structural framing", "Steel construction", "Timber construction", "Beam installation", "Roofing system", "Canopy / pergola", "Other"],
+    fabrication: ["CNC machining / routing", "Custom cabinetry", "Architectural millwork", "Metal fabrication", "Architectural components", "Precision parts", "Other"],
   };
-  const LABEL = { new: "New construction", remodel: "Remodel", renovation: "Renovation", restoration: "Restoration", repair: "Repair", painting: "Interior painting" };
+  const LABEL = { residential: "Residential construction", commercial: "Commercial construction", historic: "Historic restoration", civil: "Civil & infrastructure", structural: "Structural construction", fabrication: "Custom fabrication" };
 
   const renderScope = () => {
-    const t = form.jobType.value || "remodel";
+    const t = form.jobType.value || "residential";
     $("#scope-chips").innerHTML = SCOPE[t]
       .map((s) => `<label><input type="checkbox" name="scope" value="${s}"><span>${s}</span></label>`).join("");
   };
@@ -177,14 +177,14 @@
   }));
 
   /* ---------- the request: shaped for BuildOne (see INTAKE.md) ---------- */
-  const WORK_TYPE = { new: "new_construction", remodel: "remodel", renovation: "renovation", restoration: "restoration", repair: "remodel", painting: "remodel" };
-  const BUILDING = { residential: "residential", multifamily: "residential", commercial: "commercial" };
+  const WORK_TYPE = { residential: "remodel", commercial: "renovation", historic: "restoration", civil: "new_construction", structural: "remodel", fabrication: "remodel" };
+  const BUILDING = { residential: "residential", multifamily: "residential", commercial: "commercial", hospitality: "commercial", religious: "commercial", historic: "commercial", industrial: "industrial" };
   const val = (n) => (form[n]?.value || "").trim();
 
   const buildRequest = () => {
     const t = val("jobType");
     const scope = $$("input[name=scope]:checked", form).map((i) => i.value);
-    const address = { street: val("street"), city: val("city"), state: "TX", zip: val("zip") };
+    const address = { street: val("street"), city: val("city"), state: val("state") || "TX", zip: val("zip") };
     const oneLine = `${address.street}, ${address.city}, ${address.state} ${address.zip}`;
     const sqft = +size.value || null;
     const desc = [
@@ -200,9 +200,9 @@
       source: "website",
       site: CFG.site || location.hostname,
       submittedAt: new Date().toISOString(),
-      client: { name: val("name"), phone: val("phone"), email: val("email"), contactPref: val("contactPref"), address: oneLine },
+      client: { name: val("name"), company: val("company") || null, phone: val("phone"), email: val("email"), contactPref: val("contactPref"), address: oneLine },
       project: {
-        name: `${val("name").split(" ").slice(-1)[0] || "Website"} – ${LABEL[t]}`,
+        name: `${val("company") || val("name").split(" ").slice(-1)[0] || "Website"} – ${LABEL[t]}`,
         jobType: t,
         workType: WORK_TYPE[t],
         buildingType: BUILDING[val("propertyType")] || "residential",
@@ -224,12 +224,12 @@
   };
 
   const TIMELINE = { emergency: "EMERGENCY", asap: "As soon as possible", "1-3mo": "1–3 months", "3-6mo": "3–6 months", planning: "Just planning" };
-  const BUDGET = { "under-10k": "Under $10k", "10-50k": "$10k–50k", "50-150k": "$50k–150k", "150k-plus": "$150k+", unsure: "Not sure yet" };
+  const BUDGET = { "under-25k": "Under $25k", "25-100k": "$25k–100k", "100-500k": "$100k–500k", "500k-plus": "$500k+", unsure: "Not sure yet" };
 
   const renderSummary = () => {
     const r = buildRequest(), p = r.project;
     const rows = [
-      ["Job", LABEL[p.jobType]], ["Where", `${p.address.street || "—"}, ${p.address.city}`],
+      ["Service", LABEL[p.jobType]], ["Where", `${p.address.street || "—"}, ${p.address.city}`],
       ["Start", TIMELINE[p.timeline]], ["Size", p.sizeSqft ? p.sizeSqft.toLocaleString() + " ft²" : "Not sure"],
       ["Files", files.length || "None"], ["Budget", BUDGET[p.budgetRange] || "—"],
     ];
@@ -244,7 +244,7 @@
     return [
       `New project request ${r.requestId} from the website`,
       ``,
-      `Job: ${LABEL[p.jobType]} (${p.propertyType})`,
+      `Service: ${LABEL[p.jobType]} (${p.propertyType})`,
       p.scope.length ? `Scope: ${p.scope.join(", ")}` : null,
       p.sizeSqft ? `Size: about ${p.sizeSqft} sq ft` : null,
       p.customerNotes ? `Notes: ${p.customerNotes}` : null,
@@ -252,7 +252,7 @@
       `Start: ${TIMELINE[p.timeline]}`,
       `Budget: ${BUDGET[p.budgetRange]}`,
       ``,
-      `Name: ${c.name}`, `Phone: ${c.phone}`, `Email: ${c.email}`, `Best way to reach: ${c.contactPref}`,
+      `Name: ${c.name}`, c.company ? `Company: ${c.company}` : null, `Phone: ${c.phone}`, `Email: ${c.email}`, `Best way to reach: ${c.contactPref}`,
       r.attachments.length ? `\nFiles to attach (${r.attachments.length}): ${r.attachments.map((a) => a.name).join(", ")}` : null,
     ].filter((l) => l !== null).join("\n");
   };
@@ -274,7 +274,7 @@
         const res = await fetch(CFG.intakeUrl, { method: "POST", body: fd });
         if (!res.ok) throw new Error("HTTP " + res.status);
       } else {
-        const subject = `${r.project.emergency ? "EMERGENCY – " : ""}Project request ${r.requestId}: ${LABEL[r.project.jobType]}`;
+        const subject = `${r.project.emergency ? "EMERGENCY – " : ""}Proposal request ${r.requestId}: ${LABEL[r.project.jobType]}`;
         location.href = `mailto:${CFG.fallbackEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(toEmailBody(r))}`;
         sentByEmail = true;
       }
