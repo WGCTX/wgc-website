@@ -4,10 +4,6 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const CFG = window.WGC_CONFIG || {};
   $("#year").textContent = new Date().getFullYear();
-  // on phones "How we build" comes first, so the hero's scroll arrow goes there
-  const phone = matchMedia("(max-width:640px)");
-  const hint = () => { $(".scroll-hint").href = phone.matches ? "#build" : "#divisions"; };
-  phone.addEventListener("change", hint); hint();
 
   /* ---------- nav ---------- */
   const nav = $(".nav");
@@ -35,20 +31,26 @@
   }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
   $$(".reveal").forEach((el, i) => { el.style.transitionDelay = `${(i % 3) * 80}ms`; io.observe(el); });
 
-  $$("[data-count]").forEach((el) => {
-    const to = +el.dataset.count, t0 = performance.now() + 900, dur = 1400;
+  // counters run when they scroll into view
+  const countIO = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    countIO.unobserve(en.target);
+    const el = en.target, to = +el.dataset.count, t0 = performance.now() + 200, dur = 1400;
     const tick = (t) => {
       const p = Math.min(1, Math.max(0, (t - t0) / dur));
       el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
       if (p < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  });
+  }), { threshold: 0.6 });
+  $$("[data-count]").forEach((el) => countIO.observe(el));
 
-  /* ---------- build path: house goes up layer by layer ---------- */
+  /* ---------- build path: the building goes up step by step, on a loop until someone picks a step ---------- */
   const steps = $$(".step");
   const names = steps.map((s) => s.childNodes[1].textContent.trim());
-  let stage = 0, autoplay = null, userTouched = false;
+  const descs = steps.map((s) => $("small", s).textContent.trim());
+  const STEP_MS = 2900, HOLD_MS = 7000;
+  let stage = 0, timer = null, userTouched = false;
   const setStage = (n) => {
     stage = n;
     steps.forEach((s, i) => { s.classList.toggle("active", i === n); s.classList.toggle("done", i < n); });
@@ -56,17 +58,22 @@
     document.dispatchEvent(new CustomEvent("wgc:stage", { detail: n }));
     $("#stage-num").textContent = String(n + 1).padStart(2, "0");
     $("#stage-name").textContent = names[n];
+    $("#step-desc").textContent = descs[n];
+    // keep the active step visible when the row scrolls sideways (phones)
+    const row = steps[n].closest(".steps");
+    if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: steps[n].parentElement.offsetLeft - 16, behavior: "smooth" });
   };
-  steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearInterval(autoplay); setStage(+s.dataset.step); }));
-  new IntersectionObserver(([en]) => {
-    if (en.isIntersecting && !userTouched && !autoplay) {
-      setStage(0);
-      autoplay = setInterval(() => {
-        if (stage >= steps.length - 1) { clearInterval(autoplay); return; }
-        setStage(stage + 1);
-      }, 1700);
-    }
-  }, { threshold: 0.4 }).observe($(".house-stage"));
+  const play = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (userTouched) return;
+      setStage(stage >= steps.length - 1 ? 0 : stage + 1);
+      play();
+    }, stage >= steps.length - 1 ? HOLD_MS : STEP_MS);
+  };
+  steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearTimeout(timer); setStage(+s.dataset.step); }));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) setStage(steps.length - 1);
+  else { setStage(0); play(); }
 
   /* ---------- gallery lightbox ---------- */
   const lb = $("#lightbox");

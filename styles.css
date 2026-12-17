@@ -294,6 +294,37 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .btn-dark{background:var(--ink);color:#fff}
 .btn-dark:hover{background:#000;transform:translateY(-2px)}
 
+/* hero = the 3D build */
+.hero{flex-direction:column;align-items:stretch;justify-content:space-between;background:radial-gradient(ellipse at 66% 58%,#2b3036 0%,var(--bg) 68%)}
+.hero::before{display:none}
+.site3d{position:absolute;inset:0;z-index:-2;cursor:grab;touch-action:pan-y;opacity:0;transition:opacity 1.4s}
+.site3d.ready{opacity:1}
+.site3d.grab{cursor:grabbing}
+.site3d canvas{display:block;width:100%!important;height:100%!important}
+.site3d.no-webgl{background:url("assets/job-site.jpg") center/cover;opacity:.45}
+.hero-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(20,22,24,.94) 0%,rgba(20,22,24,.7) 26%,rgba(20,22,24,0) 50%),linear-gradient(0deg,rgba(20,22,24,.96) 0%,rgba(20,22,24,0) 30%),linear-gradient(180deg,rgba(20,22,24,.55) 0%,rgba(20,22,24,0) 16%)}
+.hero .hero-inner{padding:118px 24px 20px;pointer-events:none}
+.hero .hero-inner>*{pointer-events:auto}
+.hero h1{font-size:clamp(42px,min(5.4vw,9vh),82px)}
+.hero .lead{max-width:470px;margin:18px 0 26px}
+.buildbar{position:relative;max-width:1200px;width:100%;margin:0 auto;padding:0 24px 26px;pointer-events:none}
+.buildbar>*{pointer-events:auto}
+.bb-head{display:flex;align-items:center;gap:14px;margin-bottom:12px;pointer-events:none}
+.bb-label{font:600 12px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--orange)}
+.buildbar .stage-tag{position:static;background:rgba(20,22,24,.6)}
+.buildbar .drag-hint{position:static;margin-left:auto;color:var(--muted)}
+.buildbar .steps{flex-direction:row;gap:6px}
+.buildbar .steps li{flex:1;min-width:0}
+.buildbar .step{display:block;height:100%;padding:11px 12px 13px;background:rgba(20,22,24,.55);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:14px;line-height:1.25;position:relative;overflow:hidden}
+.buildbar .step span{display:block;font-size:13px;margin-bottom:3px;padding:0}
+.buildbar .step small{display:none}
+.buildbar .step::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--orange);transition:width .4s}
+.buildbar .step.done::after{width:100%;background:var(--steel);opacity:.5}
+.buildbar .step.active{background:rgba(32,35,39,.85);border-color:#4a5058}
+.buildbar .step.active::after{width:100%}
+.step-desc{margin:12px 0 0;color:#c9cdd1;font-size:15px;min-height:1.5em;max-width:760px}
+#divisions .stats{margin-top:56px}
+
 /* responsive */
 @media (max-width:980px){
   .links,.phone,.nav>.btn{display:none}
@@ -307,17 +338,25 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .pm{grid-template-columns:1fr 1fr}
   .about{grid-template-columns:1fr}
   .values{grid-template-columns:1fr 1fr}
-  .build-grid{grid-template-columns:1fr}
-  .house-stage{aspect-ratio:auto;height:min(68vw,420px);min-height:280px}
   .foot-grid{grid-template-columns:1fr 1fr}
 }
 @media (max-width:640px){
   /* phones: "How we build" comes right after the hero, before "What we build" */
   body{display:flex;flex-direction:column}
   body>*{flex:none}
-  .hero{order:-2}
-  #build{order:-1}
   .links a[href="#build"]{order:-1}
+  .hero{min-height:0;justify-content:flex-start}
+  .site3d{position:relative;inset:auto;z-index:0;height:60svh;min-height:360px;order:0}
+  .hero-shade{bottom:auto;height:60svh;min-height:360px;z-index:1;background:linear-gradient(180deg,rgba(20,22,24,.75) 0%,rgba(20,22,24,0) 22%,rgba(20,22,24,0) 78%,var(--bg) 100%)}
+  .buildbar{order:1;padding:0 0 0 16px;margin-top:-56px;z-index:2}
+  .bb-head{padding-right:16px;gap:10px}
+  .bb-label{display:none}
+  .buildbar .steps{overflow-x:auto;scrollbar-width:none;padding-right:16px;scroll-snap-type:x proximity}
+  .buildbar .steps::-webkit-scrollbar{display:none}
+  .buildbar .steps li{flex:0 0 auto;scroll-snap-align:start}
+  .buildbar .step{width:auto;min-width:112px;white-space:nowrap}
+  .step-desc{padding-right:16px;font-size:14px}
+  .hero .hero-inner{order:2;padding:30px 20px 56px}
   .section{padding:84px 0}
   .services,.promise,.chips.big{grid-template-columns:1fr 1fr}
   .divisions,.why,.projects,.pm,.join{grid-template-columns:1fr}
