@@ -49,7 +49,7 @@
   const steps = $$(".step");
   const names = steps.map((s) => s.childNodes[1].textContent.trim());
   const descs = steps.map((s) => $("small", s).textContent.trim());
-  const STEP_MS = 2900, HOLD_MS = 7000;
+  const STEP_MS = 3800, HOLD_MS = 7500;
   let stage = 0, timer = null, userTouched = false;
   const setStage = (n) => {
     stage = n;

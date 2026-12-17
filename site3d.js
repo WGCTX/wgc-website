@@ -558,15 +558,18 @@ function start(host) {
   /* ---------- animation ---------- */
   let stage = +(document.documentElement.dataset.stage || 0);
   let changedAt = performance.now();
-  let swing = 0;
-  document.addEventListener("wgc:stage", (e) => { stage = e.detail; changedAt = performance.now(); swing = 1.8; wake(); });
+  document.addEventListener("wgc:stage", (e) => { stage = e.detail; changedAt = performance.now(); wake(); });
   const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-  const back = (t) => { const c = 1.25; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const IN_S = 1.15, OUT_S = 0.8; // seconds a piece takes to arrive / leave
+  // each step's pieces arrive one after another, spread over about 1.8 s
+  parts.forEach((p) => { p.delay = (p.idx / Math.max(1, count[p.stage] - 1)) * 1.8; });
 
   // camera framing per step: [radius multiplier, target height]
   const FRAME = [[0.9, 2], [0.8, 2], [0.98, 16], [0.95, 14], [0.9, 12], [0.86, 12], [1.0, 8]];
   const HOME = 0.6;
-  let az = HOME, pol = 1.08, userAt = -1e9, dragging = false, lastX = 0, lastY = 0;
+  let az = HOME, pol = 1.08, userAt = -1e9, dragging = false, lastX = 0, lastY = 0, spin = 0;
+  const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   const target = new THREE.Vector3(0, 6, 18), tGoal = new THREE.Vector3();
   let rMul = FRAME[0][0];
   const el = renderer.domElement;
@@ -595,26 +598,36 @@ function start(host) {
   new ResizeObserver(() => { resize(); wake(); }).observe(host);
   resize();
 
-  let running = false, visible = false, last = performance.now();
+  let running = false, visible = false, last = performance.now(), dtAvg = 1 / 60;
+  // if a device can't keep up, render fewer pixels instead of dropping frames
+  let slowT = 0, fastT = 0, ratio = renderer.getPixelRatio();
+  const adapt = (raw) => {
+    if (raw > 0.024) { slowT += raw; fastT = 0; } else { fastT += raw; slowT = Math.max(0, slowT - raw * 0.25); }
+    if (slowT > 1.2 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); renderer.setPixelRatio(ratio); resize(); slowT = 0; }
+    else if (slowT > 1.2 && renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); slowT = 0; }
+  };
   const wake = () => { if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
 
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const raw = Math.min(0.1, (now - last) / 1000);
     last = now;
+    dtAvg = dtAvg * 0.8 + raw * 0.2;
+    const dt = Math.min(0.05, dtAvg);
+    adapt(raw);
     const since = (now - changedAt) / 1000;
     for (const p of parts) {
       const on = p.stage <= stage && stage < p.until;
-      const wait = on && p.stage === stage ? Math.min(p.idx * 0.12, 1.6) : 0;
+      const wait = on && p.stage === stage ? p.delay : 0;
       const goal = on && since >= wait ? 1 : 0;
-      if (p.t !== goal) p.t = goal > p.t ? Math.min(1, p.t + dt / 0.6) : Math.max(0, p.t - dt / 0.35);
+      if (p.t !== goal) p.t = goal > p.t ? Math.min(1, p.t + dt / IN_S) : Math.max(0, p.t - dt / OUT_S);
       const o = p.obj;
       o.visible = p.t > 0.001;
       if (!o.visible) continue;
-      const e = goal ? back(p.t) : easeOut(p.t);
-      if (p.from === "grow") { o.scale.set(1, Math.max(0.01, easeOut(p.t)), 1); o.position.y = p.base.y; }
-      else if (p.from === "rise") o.position.y = p.base.y - 2 * (1 - e);
-      else o.position.y = p.base.y + 22 * (1 - e);
+      const e = easeInOut(p.t);
+      if (p.from === "grow") { o.scale.set(1, Math.max(0.01, e), 1); o.position.y = p.base.y; }
+      else if (p.from === "rise") o.position.y = p.base.y - 1.5 * (1 - e);
+      else o.position.y = p.base.y + 9 * (1 - e);
     }
     // machines at work
     const t = now / 1000;
@@ -624,7 +637,7 @@ function start(host) {
       const drop = 30 + Math.sin(t * 0.33) * 16;
       hook.userData.block.position.y = -drop;
       hook.userData.load.position.y = -drop;
-      hook.userData.cable.geometry.setFromPoints([V([0, 0, 0]), V([0, -drop, 0])]);
+      const pa = hook.userData.cable.geometry.attributes.position; pa.setY(1, -drop); pa.needsUpdate = true;
     }
     if (boom) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     // lights come on at closeout
@@ -635,16 +648,12 @@ function start(host) {
 
     // camera
     const [m, ty] = FRAME[Math.min(stage, 6)];
-    rMul += (m - rMul) * Math.min(1, dt * 1.6);
+    rMul = damp(rMul, m, 0.7, dt);
     tGoal.set(0, ty, 14);
-    target.lerp(tGoal, Math.min(1, dt * 1.6));
-    if (!dragging && now - userAt > 4000) {
-      if (swing > 0) {
-        swing -= dt;
-        const goal = HOME + Math.round((az - HOME) / (2 * Math.PI)) * 2 * Math.PI;
-        az += (goal - az) * Math.min(1, dt * 2.2);
-      } else az += dt * 0.05;
-    }
+    target.x = damp(target.x, tGoal.x, 0.7, dt); target.y = damp(target.y, tGoal.y, 0.7, dt); target.z = damp(target.z, tGoal.z, 0.7, dt);
+    // slow, steady orbit that eases back in after someone lets go
+    spin = damp(spin, !dragging && now - userAt > 2500 ? 0.045 : 0, 1.2, dt);
+    az += spin * dt;
     const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345;
     const r = base * rMul;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
@@ -655,5 +664,8 @@ function start(host) {
     else running = false;
   }
   document.addEventListener("visibilitychange", wake);
+  parts.forEach((p) => { p.obj.visible = true; });
+  try { renderer.compile(scene, camera); renderer.render(scene, camera); } catch {}
+  parts.forEach((p) => { p.obj.visible = false; });
   host.classList.add("ready");
 }
