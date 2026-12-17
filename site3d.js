@@ -381,11 +381,18 @@ function start(host) {
     p.b(mat.block).box(11, ROOF + 6, 9, 34, (ROOF + 6) / 2, -20.5);
     p.done();
   }
-  // tower crane (orange) with a slewing jib and a moving hook
-  let jib = null, hook = null, trolley = null;
+  // tower crane: picks material from the laydown yard behind the building and sets it on the structure
+  const CR = { x: -58, z: -40, H: 74 };
+  const HOOK_Y = CR.H + 1.6;             // world height of the trolley sheave
+  const PICK = { x: -12, z: -41, y: 0.9 }; // laydown yard pick spot (load rests on dunnage)
+  // where each step's load is set: steel on the top floor, a rooftop unit, wall panels, glass
+  const DROP = { 2: { x: -14, z: 2, y: 28.6 }, 3: { x: 5, z: -1, y: 28.8 }, 4: { x: -30, z: -18, y: 28.8 }, 5: { x: -22, z: 10, y: 28.8 } };
+  const CLEAR = 42;                      // load bottom height while swinging, clear of the parapet and penthouse
+  let jib = null, trolley = null, rig = null, cable = null;
+  const loads = {};
   {
     const p = part(2, { until: 6 });
-    const cx = -64, cz = -36, H = 74, s = 2.6;
+    const cx = CR.x, cz = CR.z, H = CR.H, s = 2.6;
     const lat = p.b(mat.orange);
     for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lat.box(0.45, H, 0.45, cx + a * s, H / 2 - 0.6, cz + c * s);
     for (let y = 0; y < H - 4; y += 5) {
@@ -396,9 +403,9 @@ function start(host) {
     jib = new THREE.Group(); jib.position.set(cx, H - 0.6, cz);
     const J = new Batch(mat.orange);
     J.box(7, 2.5, 7, 0, 1, 0); // slewing unit
-    for (const sgn of [-1, 1]) { J.box(105, 0.35, 0.35, 42, 2.6, sgn * 1.4).box(42, 0.35, 0.35, -24, 2.6, sgn * 1.6); }
-    J.box(105, 0.35, 0.35, 42, 5.4, 0);
-    for (let x = -42; x < 94; x += 4) { J.beam([x, 2.6, -1.4], [x + 4, 5.4, 0], 0.18).beam([x, 2.6, 1.4], [x + 4, 5.4, 0], 0.18).beam([x, 2.6, -1.4], [x, 2.6, 1.4], 0.16); }
+    for (const sgn of [-1, 1]) { J.box(98, 0.35, 0.35, 45, 2.6, sgn * 1.4).box(42, 0.35, 0.35, -24, 2.6, sgn * 1.6); }
+    J.box(98, 0.35, 0.35, 45, 5.4, 0);
+    for (let x = -42; x < 93; x += 4) { J.beam([x, 2.6, -1.4], [x + 4, 5.4, 0], 0.18).beam([x, 2.6, 1.4], [x + 4, 5.4, 0], 0.18).beam([x, 2.6, -1.4], [x, 2.6, 1.4], 0.16); }
     J.beam([-1.5, 2.6, 0], [0, 16, 0], 0.5).beam([1.5, 2.6, 0], [0, 16, 0], 0.5);
     jib.add(J.build());
     const lines = new THREE.LineBasicMaterial({ color: 0x9aa1a9 });
@@ -408,14 +415,32 @@ function start(host) {
     const cab = mesh(new THREE.BoxGeometry(3.6, 3.6, 3.6), mat.white, 2.5, -0.8, 4.2); cab.castShadow = true; jib.add(cab);
     trolley = new THREE.Group(); trolley.position.set(55, 2.2, 0); jib.add(trolley);
     trolley.add(mesh(new THREE.BoxGeometry(2.6, 0.8, 3), mat.steelDark));
-    hook = new THREE.Group(); trolley.add(hook);
-    const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V([0, 0, 0]), V([0, -1, 0])]), lines); hook.add(cable); hook.userData.cable = cable;
-    const block = mesh(new THREE.BoxGeometry(1.4, 2, 1.4), mat.yellow); block.castShadow = true; hook.add(block); hook.userData.block = block;
-    const load = new Batch(mat.steel); load.box(0.6, 0.6, 18, 0, -3.4, 0).box(0.6, 0.6, 18, 0, -3.4, 1.2); const loadMesh = load.build(); hook.add(loadMesh); hook.userData.load = loadMesh;
+    // hoist cable: two points, the lower one moves with the hook
+    cable = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([V([-0.3, 0, 0]), V([-0.3, -1, 0]), V([0.3, 0, 0]), V([0.3, -1, 0])]), lines);
+    trolley.add(cable);
+    rig = new THREE.Group(); trolley.add(rig); // rig origin = centre of the hook block
+    const block = mesh(new THREE.BoxGeometry(1.5, 2.2, 1.1), mat.yellow); block.castShadow = true; rig.add(block);
+    rig.add(mesh(new THREE.TorusGeometry(0.45, 0.14, 6, 12, Math.PI * 1.4), mat.steelDark, 0, -1.5, 0));
+    // each load hangs from slings off the hook; `bottom` = its underside below the block centre
+    const sling = (pts) => new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.flatMap((q) => [V([0, -1.8, 0]), V(q)])), lines);
+    const mk = (bottom, build, pts) => { const g = new THREE.Group(); build(g); g.add(sling(pts)); g.userData.bottom = bottom; g.visible = false; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); rig.add(g); return g; };
+    loads[2] = mk(-7.2, (g) => { const b = new Batch(mat.steel); for (const y of [-6.9, -6.2]) for (const x of [-0.75, 0, 0.75]) b.box(0.62, 0.62, 21, x, y, 0); g.add(b.build()); }, [[0, -5.9, -7], [0, -5.9, 7]]);
+    loads[3] = mk(-10.4, (g) => { g.add(mesh(new THREE.BoxGeometry(8.4, 4.2, 6), mat.rtu, 0, -8.3, 0)); g.add(mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.4, 14), mat.fan, 1.8, -6, 0)); }, [[-4, -6.2, -2.8], [4, -6.2, -2.8], [-4, -6.2, 2.8], [4, -6.2, 2.8]]);
+    loads[4] = mk(-7.6, (g) => { g.add(mesh(new THREE.BoxGeometry(3.4, 1.6, 22), mat.panel, 0, -6.8, 0)); g.add(mesh(new THREE.BoxGeometry(3.8, 0.4, 0.8), mat.lumber, 0, -7.4, -8)); g.add(mesh(new THREE.BoxGeometry(3.8, 0.4, 0.8), mat.lumber, 0, -7.4, 8)); }, [[0, -6, -8], [0, -6, 8]]);
+    loads[5] = mk(-11.6, (g) => { g.add(mesh(new THREE.BoxGeometry(4, 6, 10), mat.lumber, 0, -8.6, 0)); g.add(mesh(new THREE.BoxGeometry(4.1, 0.5, 10.1), mat.steelDark, 0, -6.3, 0)); }, [[-2, -5.6, -5], [2, -5.6, -5], [-2, -5.6, 5], [2, -5.6, 5]]);
     p.add(jib);
     p.done();
   }
-
+  { // laydown yard: dunnage, steel bundles, wall panel stacks, rooftop units waiting, glass crates
+    const p = part(2, { until: 6 });
+    const { x, z } = PICK;
+    for (const dz of [-8, 0, 8]) p.b(mat.lumber).box(30, 0.5, 0.9, x + 4, -0.3, z + dz);
+    for (const [dx, h] of [[-8, 2], [-4.5, 1.4]]) for (let i = 0; i < 3; i++) p.b(mat.steel).box(0.62, 0.62, 21, x + dx + i * 0.75, -0.05 + 0.62 * h - 0.3, z);
+    p.b(mat.panel).box(3.4, 2.4, 22, x + 8, 1.1, z);
+    p.b(mat.rtu).box(8.4, 4.2, 6, x + 16, 2, z - 2);
+    p.b(mat.lumber).box(4, 6, 10, x + 21, 2.9, z + 3);
+    p.done();
+  }
   /* ================= 04 roof ================= */
   { const p = part(3); p.b(mat.roofDeck).box(W + 1, 0.16, D + 1, 0, ROOF + 0.08, 0); p.done(); }
   { const p = part(3, { from: "grow" }); p.b(mat.membrane).box(W + 0.6, 0.35, D + 0.6, 0, ROOF + 0.34, 0); p.done(); }
@@ -609,6 +634,48 @@ function start(host) {
   const wake = () => { if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
 
+  /* crane pick cycle: rig at the yard, hoist, slew out, lower, set, hoist empty, slew back, lower */
+  const ang = (q) => Math.atan2(-(q.z - CR.z), q.x - CR.x);
+  const rad = (q) => Math.hypot(q.x - CR.x, q.z - CR.z);
+  const CYCLE = [ // [seconds, phase]
+    [1.6, "rig"], [3, "hoist"], [5.5, "out"], [3, "lower"], [1.6, "set"], [2, "up"], [4.5, "back"], [2.6, "down"],
+  ];
+  const CYCLE_S = CYCLE.reduce((n, c) => n + c[0], 0);
+  let carry = 2;
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const mix = (a, b, k) => a + (b - a) * k;
+  const angMix = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
+  function craneTick(t) {
+    let u = t % CYCLE_S, phase = "rig", k = 0;
+    for (const [d, ph] of CYCLE) { if (u < d) { phase = ph; k = ease(u / d); break; } u -= d; }
+    if (phase === "rig") carry = Math.min(5, Math.max(2, stage)); // pick the material for the current step
+    const drop = DROP[carry], load = loads[carry];
+    const pickB = PICK.y, dropB = drop.y;
+    const th0 = ang(PICK), th1 = ang(drop), r0 = rad(PICK), r1 = rad(drop);
+    // th / r place the trolley, y is the load's underside (or the empty hook's lowest point)
+    let th = th0, r = r0, y = pickB, loaded = true;
+    switch (phase) {
+      case "rig": break;
+      case "hoist": y = mix(pickB, CLEAR, k); break;
+      case "out": th = angMix(th0, th1, k); r = mix(r0, r1, k); y = CLEAR; break;
+      case "lower": th = th1; r = r1; y = mix(CLEAR, dropB, k); break;
+      case "set": th = th1; r = r1; y = dropB; break;
+      case "up": th = th1; r = r1; y = mix(dropB, CLEAR, k); loaded = false; break;
+      case "back": th = angMix(th1, th0, k); r = mix(r1, r0, k); y = CLEAR; loaded = false; break;
+      case "down": y = mix(CLEAR, pickB, k); loaded = false; break;
+    }
+    jib.rotation.y = th;
+    trolley.position.x = r;
+    for (const n in loads) loads[n].visible = loaded && +n === carry;
+    // empty hook: its lowest point is the hook itself, 2 ft under the block centre
+    const bottom = loaded ? load.userData.bottom : -2;
+    rig.position.y = y - bottom - HOOK_Y;
+    const pa = cable.geometry.attributes.position; pa.setY(1, rig.position.y + 1.1); pa.setY(3, rig.position.y + 1.1); pa.needsUpdate = true;
+    // a little pendulum swing while slewing
+    const moving = phase === "out" || phase === "back" ? Math.sin(k * Math.PI) : 0;
+    rig.rotation.z = moving * 0.04 * Math.sin(t * 1.4);
+  }
+
   function frame(now) {
     const raw = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -631,14 +698,7 @@ function start(host) {
     }
     // machines at work
     const t = now / 1000;
-    if (jib) jib.rotation.y = -0.9 + Math.sin(t * 0.12) * 0.75;
-    if (trolley) trolley.position.x = 50 + Math.sin(t * 0.21) * 22;
-    if (hook) {
-      const drop = 30 + Math.sin(t * 0.33) * 16;
-      hook.userData.block.position.y = -drop;
-      hook.userData.load.position.y = -drop;
-      const pa = hook.userData.cable.geometry.attributes.position; pa.setY(1, -drop); pa.needsUpdate = true;
-    }
+    if (jib && jib.parent && jib.parent.visible) craneTick(t);
     if (boom) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     // lights come on at closeout
     const lit = stage >= 6 ? 1 : 0;
