@@ -237,6 +237,12 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .foot-grid{grid-template-columns:1fr 1fr}
 }
 @media (max-width:640px){
+  /* phones: "How we build" comes right after the hero, before "What we build" */
+  body{display:flex;flex-direction:column}
+  body>*{flex:none}
+  .hero{order:-2}
+  #build{order:-1}
+  .links a[href="#build"]{order:-1}
   .section{padding:84px 0}
   .services,.promise,.chips.big{grid-template-columns:1fr 1fr}
   .promise{grid-template-columns:1fr}

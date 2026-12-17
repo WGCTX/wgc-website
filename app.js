@@ -4,6 +4,10 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const CFG = window.WGC_CONFIG || {};
   $("#year").textContent = new Date().getFullYear();
+  // on phones "How we build" comes first, so the hero's scroll arrow goes there
+  const phone = matchMedia("(max-width:640px)");
+  const hint = () => { $(".scroll-hint").href = phone.matches ? "#build" : "#services"; };
+  phone.addEventListener("change", hint); hint();
 
   /* ---------- nav ---------- */
   const nav = $(".nav");
