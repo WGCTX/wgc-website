@@ -50,7 +50,8 @@
   const names = steps.map((s) => s.childNodes[1].textContent.trim());
   const descs = steps.map((s) => $("small", s).textContent.trim());
   const STEP_MS = 3800, HOLD_MS = 7500;
-  let stage = 0, timer = null, userTouched = false;
+  const CRANE_STEPS = [2, 3, 4, 5]; // steps the crane finishes in the 3D
+  let stage = 0, timer = null, userTouched = false, waitingFor = -1;
   const setStage = (n) => {
     stage = n;
     steps.forEach((s, i) => { s.classList.toggle("active", i === n); s.classList.toggle("done", i < n); });
@@ -63,14 +64,23 @@
     const row = steps[n].closest(".steps");
     if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: steps[n].parentElement.offsetLeft - 16, behavior: "smooth" });
   };
+  const advance = () => {
+    waitingFor = -1;
+    if (userTouched) return;
+    setStage(stage >= steps.length - 1 ? 0 : stage + 1);
+    play();
+  };
+  // in crane steps, move on once the crane has set the step's last piece (with a fallback if the 3D is paused)
   const play = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (userTouched) return;
-      setStage(stage >= steps.length - 1 ? 0 : stage + 1);
-      play();
-    }, stage >= steps.length - 1 ? HOLD_MS : STEP_MS);
+    if (CRANE_STEPS.includes(stage) && document.documentElement.dataset.crane === "on") { waitingFor = stage; timer = setTimeout(advance, 26000); return; }
+    timer = setTimeout(advance, stage >= steps.length - 1 ? HOLD_MS : STEP_MS);
   };
+  document.addEventListener("wgc:crane-set", (e) => {
+    if (e.detail !== waitingFor || userTouched) return;
+    clearTimeout(timer); waitingFor = -1;
+    timer = setTimeout(advance, 2200);
+  });
   steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearTimeout(timer); setStage(+s.dataset.step); }));
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) setStage(steps.length - 1);
   else { setStage(0); play(); }

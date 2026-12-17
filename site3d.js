@@ -185,7 +185,7 @@ function start(host) {
   const parts = [];
   const count = [0, 0, 0, 0, 0, 0, 0];
   // a piece of the build tied to one step; `until` = the step it leaves at
-  const part = (stage, { from = "drop", until = 99 } = {}) => {
+  const part = (stage, { from = "drop", until = 99, crane = false } = {}) => {
     const g = new THREE.Group();
     const batches = new Map();
     const P = {
@@ -195,7 +195,7 @@ function start(host) {
       add(o) { o.traverse((x) => { if (x.isMesh) { x.castShadow = true; x.receiveShadow = true; } }); g.add(o); return o; },
       done() {
         for (const bt of batches.values()) if (bt.list.length) g.add(bt.build());
-        parts.push({ obj: g, stage, until, from, idx: count[stage]++, base: g.position.clone(), t: 0 });
+        parts.push({ obj: g, stage, until, from, crane, idx: count[stage]++, base: g.position.clone(), t: 0 });
         g.visible = false;
         scene.add(g);
         return g;
@@ -348,10 +348,10 @@ function start(host) {
     }));
     p.done();
   }
-  const floorFraming = (y, stage) => {
+  const floorFraming = (y, stage, craneLast = false) => {
     { const p = part(stage); const b = p.b(mat.steel); ZS.forEach((z) => ibeamX(b, -X, X, y, z)); XS.forEach((x) => ibeamZ(b, -Z, Z, y, x)); p.done(); }
     for (let r = 0; r < 3; r++) { // bar joists, one bay row at a time
-      const p = part(stage); const b = p.b(mat.joist);
+      const p = craneLast && r === 2 ? part(stage, { crane: true, from: "place" }) : part(stage); const b = p.b(mat.joist);
       const z0 = ZS[r] + 0.4, z1 = ZS[r + 1] - 0.4, dep = 1.5;
       for (let x = -X + 2.5; x < X - 1; x += 4.2) {
         if (XS.some((cx) => Math.abs(cx - x) < 0.8)) continue;
@@ -369,7 +369,7 @@ function start(host) {
     p.b(mat.concreteLight).box(W + 0.6, 0.38, D + 0.6, 0, L2 + 0.36, 0);
     p.done();
   }
-  floorFraming(ROOF, 2);
+  floorFraming(ROOF, 2, true);
   { // X-bracing in the end bays
     const p = part(2); const b = p.c(mat.steelDark), r = 0.1;
     [[-X, -21], [21, X]].forEach(([x0, x1]) => { [[0, L2], [L2, ROOF]].forEach(([y0, y1]) => { b.rod([x0, y0 + 0.5, -Z], [x1, y1 - 1, -Z], r).rod([x1, y0 + 0.5, -Z], [x0, y1 - 1, -Z], r); }); });
@@ -386,12 +386,18 @@ function start(host) {
   const HOOK_Y = CR.H + 1.6;             // world height of the trolley sheave
   const PICK = { x: -12, z: -41, y: 0.9 }; // laydown yard pick spot (load rests on dunnage)
   // where each step's load is set: steel on the top floor, a rooftop unit, wall panels, glass
-  const DROP = { 2: { x: -14, z: 2, y: 28.6 }, 3: { x: 5, z: -1, y: 28.8 }, 4: { x: -30, z: -18, y: 28.8 }, 5: { x: -22, z: 10, y: 28.8 } };
+  // where each crane step's last piece goes (y = underside of the load when set)
+  const DROP = {
+    2: { x: 0, z: 18, y: ROOF - 1.6 },  // last row of roof joists
+    3: { x: -2, z: -8, y: ROOF + 1.2 }, // middle rooftop unit onto its curb
+    4: { x: 24, z: -31.5, y: 0 },       // back-wall panels at the foot of the wall
+    5: { x: -28, z: 32, y: 0 },         // glass crates at the storefront
+  };
   const CLEAR = 42;                      // load bottom height while swinging, clear of the parapet and penthouse
   let jib = null, trolley = null, rig = null, cable = null;
   const loads = {};
   {
-    const p = part(2, { until: 6 });
+    const p = part(1, { until: 6 });
     const cx = CR.x, cz = CR.z, H = CR.H, s = 2.6;
     const lat = p.b(mat.orange);
     for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lat.box(0.45, H, 0.45, cx + a * s, H / 2 - 0.6, cz + c * s);
@@ -426,13 +432,13 @@ function start(host) {
     const mk = (bottom, build, pts) => { const g = new THREE.Group(); build(g); g.add(sling(pts)); g.userData.bottom = bottom; g.visible = false; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); rig.add(g); return g; };
     loads[2] = mk(-7.2, (g) => { const b = new Batch(mat.steel); for (const y of [-6.9, -6.2]) for (const x of [-0.75, 0, 0.75]) b.box(0.62, 0.62, 21, x, y, 0); g.add(b.build()); }, [[0, -5.9, -7], [0, -5.9, 7]]);
     loads[3] = mk(-10.4, (g) => { g.add(mesh(new THREE.BoxGeometry(8.4, 4.2, 6), mat.rtu, 0, -8.3, 0)); g.add(mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.4, 14), mat.fan, 1.8, -6, 0)); }, [[-4, -6.2, -2.8], [4, -6.2, -2.8], [-4, -6.2, 2.8], [4, -6.2, 2.8]]);
-    loads[4] = mk(-7.6, (g) => { g.add(mesh(new THREE.BoxGeometry(3.4, 1.6, 22), mat.panel, 0, -6.8, 0)); g.add(mesh(new THREE.BoxGeometry(3.8, 0.4, 0.8), mat.lumber, 0, -7.4, -8)); g.add(mesh(new THREE.BoxGeometry(3.8, 0.4, 0.8), mat.lumber, 0, -7.4, 8)); }, [[0, -6, -8], [0, -6, 8]]);
+    loads[4] = mk(-7.6, (g) => { g.add(mesh(new THREE.BoxGeometry(22, 1.6, 3.4), mat.panel, 0, -6.8, 0)); g.add(mesh(new THREE.BoxGeometry(0.8, 0.4, 3.8), mat.lumber, -8, -7.4, 0)); g.add(mesh(new THREE.BoxGeometry(0.8, 0.4, 3.8), mat.lumber, 8, -7.4, 0)); }, [[-8, -6, 0], [8, -6, 0]]);
     loads[5] = mk(-11.6, (g) => { g.add(mesh(new THREE.BoxGeometry(4, 6, 10), mat.lumber, 0, -8.6, 0)); g.add(mesh(new THREE.BoxGeometry(4.1, 0.5, 10.1), mat.steelDark, 0, -6.3, 0)); }, [[-2, -5.6, -5], [2, -5.6, -5], [-2, -5.6, 5], [2, -5.6, 5]]);
     p.add(jib);
     p.done();
   }
   { // laydown yard: dunnage, steel bundles, wall panel stacks, rooftop units waiting, glass crates
-    const p = part(2, { until: 6 });
+    const p = part(1, { until: 6 });
     const { x, z } = PICK;
     for (const dz of [-8, 0, 8]) p.b(mat.lumber).box(30, 0.5, 0.9, x + 4, -0.3, z + dz);
     for (const [dx, h] of [[-8, 2], [-4.5, 1.4]]) for (let i = 0; i < 3; i++) p.b(mat.steel).box(0.62, 0.62, 21, x + dx + i * 0.75, -0.05 + 0.62 * h - 0.3, z);
@@ -444,14 +450,16 @@ function start(host) {
   /* ================= 04 roof ================= */
   { const p = part(3); p.b(mat.roofDeck).box(W + 1, 0.16, D + 1, 0, ROOF + 0.08, 0); p.done(); }
   { const p = part(3, { from: "grow" }); p.b(mat.membrane).box(W + 0.6, 0.35, D + 0.6, 0, ROOF + 0.34, 0); p.done(); }
-  { // rooftop units, curbs, hatch, drains
-    const p = part(3);
-    [[-24, 6], [-2, -8], [16, 8]].forEach(([x, z]) => {
+  const rtu = (p, x, z) => {
       p.b(mat.steelDark).box(9, 0.8, 6.6, x, ROOF + 0.9, z);
       p.b(mat.rtu).box(8.4, 4.2, 6, x, ROOF + 3.3, z).box(3, 1.2, 6, x - 4.2, ROOF + 2, z);
       p.c(mat.fan).box(2.6, 0.4, 2.6, x + 1.8, ROOF + 5.55, z - 1.3).box(2.6, 0.4, 2.6, x + 1.8, ROOF + 5.55, z + 1.4);
       p.b(mat.duct).box(2, 2, 2, x - 1.8, ROOF + 1.6, z);
-    });
+  };
+  { const p = part(3, { crane: true, from: "place" }); rtu(p, -2, -8); p.done(); } // set by the crane
+  { // rooftop units, curbs, hatch, drains
+    const p = part(3);
+    rtu(p, -24, 6); rtu(p, 16, 8);
     p.b(mat.steelDark).box(3, 1, 3, 20, ROOF + 0.9, -16).box(1.2, 0.3, 1.2, -30, ROOF + 0.55, -14).box(1.2, 0.3, 1.2, 30, ROOF + 0.55, 14);
     p.done();
   }
@@ -473,8 +481,8 @@ function start(host) {
     p.c(mat.sewer).rod([28.2, 0, -15], [28.2, ROOF + 3, -15], 0.35);
     p.done();
   }
-  { // back wall: insulated metal panels with overhead doors and a man door
-    const p = part(4);
+  { // back wall: insulated metal panels with overhead doors and a man door (panels set by the crane)
+    const p = part(4, { crane: true, from: "grow" });
     p.add(wall([X, -Z], [-X, -Z], PAR, [[12, 0.05, 24, 14], [30, 0.05, 42, 14], [60, 0.05, 64, 8]], mat.panel));
     p.done();
   }
@@ -494,8 +502,8 @@ function start(host) {
   }
 
   /* ================= 06 storefront, glazing & finishes ================= */
-  { // curtain wall: glass with mullions, two stories
-    const p = part(5);
+  { // curtain wall: glass with mullions, two stories (glass brought by the crane)
+    const p = part(5, { crane: true, from: "place" });
     const spans = [[-X + 4.5, -16], [-4, X - 4.5]];
     for (const [x0, x1] of spans) for (const [y0, y1] of [[0.4, L2 - 1], [L2 + 2.2, ROOF - 0.2]]) {
       p.b(mat.glass).box(x1 - x0, y1 - y0, 0.15, (x0 + x1) / 2, (y0 + y1) / 2, Z + 0.9);
@@ -634,58 +642,107 @@ function start(host) {
   const wake = () => { if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
 
-  /* crane pick cycle: rig at the yard, hoist, slew out, lower, set, hoist empty, slew back, lower */
+  /* crane: follows the steps. In each crane step (03–06) it sets that step's last piece, then goes back to
+     the yard and rigs the next step's material, so it is always holding what comes next. Clicking a step
+     re-plans from wherever the crane is. */
   const ang = (q) => Math.atan2(-(q.z - CR.z), q.x - CR.x);
   const rad = (q) => Math.hypot(q.x - CR.x, q.z - CR.z);
-  const CYCLE = [ // [seconds, phase]
-    [1.6, "rig"], [3, "hoist"], [5.5, "out"], [3, "lower"], [1.6, "set"], [2, "up"], [4.5, "back"], [2.6, "down"],
-  ];
-  const CYCLE_S = CYCLE.reduce((n, c) => n + c[0], 0);
-  let carry = 2;
+  const angD = (a, b) => { const d = b - a; return Math.atan2(Math.sin(d), Math.cos(d)); };
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  const mix = (a, b, k) => a + (b - a) * k;
-  const angMix = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
-  function craneTick(t) {
-    let u = t % CYCLE_S, phase = "rig", k = 0;
-    for (const [d, ph] of CYCLE) { if (u < d) { phase = ph; k = ease(u / d); break; } u -= d; }
-    if (phase === "rig") carry = Math.min(5, Math.max(2, stage)); // pick the material for the current step
-    const drop = DROP[carry], load = loads[carry];
-    const pickB = PICK.y, dropB = drop.y;
-    const th0 = ang(PICK), th1 = ang(drop), r0 = rad(PICK), r1 = rad(drop);
-    // th / r place the trolley, y is the load's underside (or the empty hook's lowest point)
-    let th = th0, r = r0, y = pickB, loaded = true;
-    switch (phase) {
-      case "rig": break;
-      case "hoist": y = mix(pickB, CLEAR, k); break;
-      case "out": th = angMix(th0, th1, k); r = mix(r0, r1, k); y = CLEAR; break;
-      case "lower": th = th1; r = r1; y = mix(CLEAR, dropB, k); break;
-      case "set": th = th1; r = r1; y = dropB; break;
-      case "up": th = th1; r = r1; y = mix(dropB, CLEAR, k); loaded = false; break;
-      case "back": th = angMix(th1, th0, k); r = mix(r1, r0, k); y = CLEAR; loaded = false; break;
-      case "down": y = mix(CLEAR, pickB, k); loaded = false; break;
+  const placed = { 2: false, 3: false, 4: false, 5: false };
+  const bottomOf = (n) => (n ? loads[n].userData.bottom : -2); // empty hook: hook tip 2 ft under the block
+  const READY_LIFT = 4;                                          // load held just off the dunnage, ready to go
+  const pose = { th: 0, r: 0, hy: 0 };                           // hy = hook block centre height (world)
+  let carry = 2, queue = [], seg = null, prevTh = 0, swayV = 0;
+  const resetCrane = () => {
+    carry = 2; queue = []; seg = null;
+    Object.assign(pose, { th: ang(PICK), r: rad(PICK), hy: PICK.y - bottomOf(2) + READY_LIFT });
+    prevTh = pose.th;
+  };
+  resetCrane();
+
+  function plan() {
+    queue = []; seg = null;
+    const s = stage, c = { ...pose };
+    let k = carry;
+    const push = (to, dur, end) => { queue.push({ to: { ...to }, dur: Math.max(0.01, dur), end }); Object.assign(c, to); };
+    const moveTo = (th, r, hy) => {
+      const clearHy = CLEAR - bottomOf(k);
+      if (Math.abs(angD(c.th, th)) > 0.02 || Math.abs(c.r - r) > 1) {
+        if (c.hy < clearHy - 0.2) push({ th: c.th, r: c.r, hy: clearHy }, 0.9 + (clearHy - c.hy) / 14);
+        push({ th, r, hy: Math.max(c.hy, clearHy) }, 1.4 + Math.abs(angD(c.th, th)) * 2.8 + Math.abs(c.r - r) * 0.02);
+      }
+      if (Math.abs(c.hy - hy) > 0.1) push({ th, r, hy }, 0.8 + Math.abs(c.hy - hy) / 14);
+    };
+    // at the yard: put down whatever is on the hook and rig load n
+    const rigAtYard = (n) => {
+      if (k === n) return moveTo(ang(PICK), rad(PICK), PICK.y - bottomOf(n) + READY_LIFT);
+      moveTo(ang(PICK), rad(PICK), PICK.y - bottomOf(k));
+      if (k) { push({ ...c }, 0.6, () => { carry = null; }); k = null; }
+      push({ ...c, hy: PICK.y - bottomOf(n) }, 0.9);
+      push({ ...c }, 0.8, () => { carry = n; }); k = n;
+      push({ ...c, hy: c.hy + READY_LIFT }, 1.1);
+    };
+    const deliver = (n) => {
+      const d = DROP[n];
+      if (k !== n) rigAtYard(n);
+      moveTo(ang(d), rad(d), d.y - bottomOf(n));
+      push({ ...c }, 1.0, () => {
+        carry = null; placed[n] = true;
+        document.dispatchEvent(new CustomEvent("wgc:crane-set", { detail: n }));
+      });
+      k = null;
+      push({ ...c, hy: c.hy + 6 }, 1.2);
+    };
+    const next = (n) => (n + 1 <= 5 ? n + 1 : 0);
+    if (s < 1 || s > 5) return;
+    if (s >= 2 && !placed[s]) { deliver(s); if (next(s)) rigAtYard(next(s)); else moveTo(c.th, 22, 56); }
+    else if (s === 1) rigAtYard(2);
+    else if (next(s)) rigAtYard(next(s));
+    else moveTo(c.th, 22, 56); // step 06 done: hook parked up by the mast
+  }
+  document.addEventListener("wgc:stage", (e) => {
+    for (const n of [2, 3, 4, 5]) placed[n] = n < e.detail;
+    plan();
+  });
+  plan();
+
+  function craneTick(dt, t) {
+    if (!jib.parent.visible) { if (queue.length || seg || carry !== 2) resetCrane(); else { pose.th = ang(PICK); } }
+    else {
+      if (!seg && queue.length) { const q = queue.shift(); seg = { ...q, from: { ...pose }, k: 0 }; }
+      if (seg) {
+        seg.k = Math.min(1, seg.k + dt / seg.dur);
+        const e = ease(seg.k);
+        pose.th = seg.from.th + angD(seg.from.th, seg.to.th) * e;
+        pose.r = seg.from.r + (seg.to.r - seg.from.r) * e;
+        pose.hy = seg.from.hy + (seg.to.hy - seg.from.hy) * e;
+        if (seg.k >= 1) { const end = seg.end; seg = null; if (end) end(); }
+      }
     }
-    jib.rotation.y = th;
-    trolley.position.x = r;
-    for (const n in loads) loads[n].visible = loaded && +n === carry;
-    // empty hook: its lowest point is the hook itself, 2 ft under the block centre
-    const bottom = loaded ? load.userData.bottom : -2;
-    rig.position.y = y - bottom - HOOK_Y;
+    jib.rotation.y = pose.th;
+    trolley.position.x = pose.r;
+    rig.position.y = pose.hy - HOOK_Y;
+    rig.rotation.y = -pose.th; // tag lines keep the load square to the building
+    for (const n in loads) loads[n].visible = +n === carry;
     const pa = cable.geometry.attributes.position; pa.setY(1, rig.position.y + 1.1); pa.setY(3, rig.position.y + 1.1); pa.needsUpdate = true;
-    // a little pendulum swing while slewing
-    const moving = phase === "out" || phase === "back" ? Math.sin(k * Math.PI) : 0;
-    rig.rotation.z = moving * 0.04 * Math.sin(t * 1.4);
+    // the load lags a little behind the slew and settles
+    const w = dt > 0 ? angD(prevTh, pose.th) / dt : 0;
+    prevTh = pose.th;
+    swayV += (w - swayV) * Math.min(1, dt * 2.5);
+    rig.rotation.x = Math.max(-0.08, Math.min(0.08, swayV * 0.25)) * (1 + 0.15 * Math.sin(t * 1.6));
   }
 
   function frame(now) {
-    const raw = Math.min(0.1, (now - last) / 1000);
+    const raw = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     dtAvg = dtAvg * 0.8 + raw * 0.2;
     const dt = Math.min(0.05, dtAvg);
     adapt(raw);
     const since = (now - changedAt) / 1000;
     for (const p of parts) {
-      const on = p.stage <= stage && stage < p.until;
-      const wait = on && p.stage === stage ? p.delay : 0;
+      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]);
+      const wait = on && p.stage === stage && !p.crane ? p.delay : 0;
       const goal = on && since >= wait ? 1 : 0;
       if (p.t !== goal) p.t = goal > p.t ? Math.min(1, p.t + dt / IN_S) : Math.max(0, p.t - dt / OUT_S);
       const o = p.obj;
@@ -694,11 +751,12 @@ function start(host) {
       const e = easeInOut(p.t);
       if (p.from === "grow") { o.scale.set(1, Math.max(0.01, e), 1); o.position.y = p.base.y; }
       else if (p.from === "rise") o.position.y = p.base.y - 1.5 * (1 - e);
+      else if (p.from === "place") o.position.y = p.base.y + 1.2 * (1 - e);
       else o.position.y = p.base.y + 9 * (1 - e);
     }
     // machines at work
     const t = now / 1000;
-    if (jib && jib.parent && jib.parent.visible) craneTick(t);
+    craneTick(dt, t);
     if (boom) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     // lights come on at closeout
     const lit = stage >= 6 ? 1 : 0;
@@ -728,4 +786,5 @@ function start(host) {
   try { renderer.compile(scene, camera); renderer.render(scene, camera); } catch {}
   parts.forEach((p) => { p.obj.visible = false; });
   host.classList.add("ready");
+  document.documentElement.dataset.crane = "on";
 }
