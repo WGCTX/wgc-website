@@ -164,14 +164,13 @@
     if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); }
   });
 
-  // service cards + financing button jump into the wizard pre-filled
+  // service cards jump into the wizard pre-filled
   $$(".svc").forEach((b) => b.addEventListener("click", () => {
     const r = $(`input[name=jobType][value=${b.dataset.type}]`, form);
     r.checked = true; renderScope();
     $("#start").scrollIntoView({ behavior: "smooth" });
     setTimeout(() => go(1), 500);
   }));
-  $("[data-financing]").addEventListener("click", () => { form.financing.checked = true; });
 
   /* ---------- the request: shaped for BuildOne (see INTAKE.md) ---------- */
   const WORK_TYPE = { new: "new_construction", remodel: "remodel", renovation: "renovation", restoration: "restoration", repair: "remodel", painting: "remodel" };
@@ -213,7 +212,6 @@
         timeline: val("timeline"),
         emergency: val("timeline") === "emergency",
         budgetRange: val("budget"),
-        financingInterest: form.financing.checked,
         status: "lead",
       },
       attachments: files.map((f) => ({ name: f.name, size: f.size, type: f.type || "application/octet-stream" })),
@@ -249,7 +247,6 @@
       `Address: ${p.addressLine}`,
       `Start: ${TIMELINE[p.timeline]}`,
       `Budget: ${BUDGET[p.budgetRange]}`,
-      p.financingInterest ? `Wants to hear about 0% financing` : null,
       ``,
       `Name: ${c.name}`, `Phone: ${c.phone}`, `Email: ${c.email}`, `Best way to reach: ${c.contactPref}`,
       r.attachments.length ? `\nFiles to attach (${r.attachments.length}): ${r.attachments.map((a) => a.name).join(", ")}` : null,

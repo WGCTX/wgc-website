@@ -46,7 +46,6 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
     "timeline": "1-3mo",
     "emergency": false,
     "budgetRange": "10-50k",
-    "financingInterest": true,
     "status": "lead"
   },
   "attachments": [{ "name": "kitchen.jpg", "size": 812345, "type": "image/jpeg" }],
@@ -64,7 +63,7 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
 | `project.buildingType` | `projects.building_type` |
 | `project.description` | `projects.description` |
 | `project.status` | `projects.status = "lead"` |
-| timeline, budget, financing, scope, size, contact pref | no column yet: put in `projects.description` / `events` until fields exist |
+| timeline, budget, scope, size, contact pref | no column yet: put in `projects.description` / `events` until fields exist |
 
 Values: `jobType` new · remodel · renovation · restoration · repair · painting.
 `timeline` emergency · asap · 1-3mo · 3-6mo · planning. `budgetRange` under-10k · 10-50k · 50-150k · 150k-plus · unsure.
