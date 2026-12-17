@@ -1,0 +1,298 @@
+/* Western General Contracting website — interactions. No libraries. */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const CFG = window.WGC_CONFIG || {};
+  $("#year").textContent = new Date().getFullYear();
+
+  /* ---------- nav ---------- */
+  const nav = $(".nav");
+  const sticky = $(".sticky-cta");
+  const onScroll = () => {
+    nav.classList.toggle("scrolled", scrollY > 30);
+    const start = $("#start").getBoundingClientRect();
+    sticky.classList.toggle("show", scrollY > innerHeight * 0.8 && (start.top > innerHeight || start.bottom < 0));
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  $(".menu").addEventListener("click", (e) => {
+    const open = nav.classList.toggle("open");
+    e.currentTarget.setAttribute("aria-expanded", open);
+  });
+  $$(".links a").forEach((a) => a.addEventListener("click", () => nav.classList.remove("open")));
+
+  /* ---------- reveal on scroll + counters ---------- */
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      en.target.classList.add("in");
+      io.unobserve(en.target);
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  $$(".reveal").forEach((el, i) => { el.style.transitionDelay = `${(i % 3) * 80}ms`; io.observe(el); });
+
+  $$("[data-count]").forEach((el) => {
+    const to = +el.dataset.count, t0 = performance.now() + 900, dur = 1400;
+    const tick = (t) => {
+      const p = Math.min(1, Math.max(0, (t - t0) / dur));
+      el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
+  /* ---------- build path: house goes up layer by layer ---------- */
+  const steps = $$(".step");
+  const names = steps.map((s) => s.childNodes[1].textContent.trim());
+  let stage = 0, autoplay = null, userTouched = false;
+  const setStage = (n) => {
+    stage = n;
+    steps.forEach((s, i) => { s.classList.toggle("active", i === n); s.classList.toggle("done", i < n); });
+    document.documentElement.dataset.stage = n;
+    document.dispatchEvent(new CustomEvent("wgc:stage", { detail: n }));
+    $("#stage-num").textContent = String(n + 1).padStart(2, "0");
+    $("#stage-name").textContent = names[n];
+  };
+  steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearInterval(autoplay); setStage(+s.dataset.step); }));
+  new IntersectionObserver(([en]) => {
+    if (en.isIntersecting && !userTouched && !autoplay) {
+      setStage(0);
+      autoplay = setInterval(() => {
+        if (stage >= steps.length - 1) { clearInterval(autoplay); return; }
+        setStage(stage + 1);
+      }, 1700);
+    }
+  }, { threshold: 0.4 }).observe($(".house-stage"));
+
+  /* ---------- gallery lightbox ---------- */
+  const lb = $("#lightbox");
+  $$(".gallery figure").forEach((f) => f.addEventListener("click", () => {
+    $("img", lb).src = f.dataset.full; $("img", lb).alt = $("img", f).alt; lb.hidden = false;
+  }));
+  lb.addEventListener("click", () => { lb.hidden = true; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") lb.hidden = true; });
+
+  /* ---------- project wizard ---------- */
+  const form = $("#wizard");
+  const panes = $$(".wz-step", form);
+  const dots = $$(".wz-dots li", form);
+  const errBox = $("#wz-error");
+  let at = 0;
+
+  const SCOPE = {
+    new: ["House", "Addition", "Garage / casita", "Commercial building", "Site work & slab", "Have plans already", "Need plans drawn"],
+    remodel: ["Kitchen", "Bathroom", "Basement", "Whole house", "Flooring", "Layout change", "Cabinets & counters"],
+    renovation: ["Whole building", "Interior", "Exterior", "Roof", "Windows & doors", "Electrical / plumbing update", "Built before 1978"],
+    restoration: ["Water damage", "Fire / smoke", "Storm", "Mold", "Foundation", "Insurance claim open"],
+    repair: ["Drain / sewer line", "Slab / foundation", "Roof leak", "Walls / drywall", "Stucco", "Doors / windows", "Other"],
+    painting: ["One room", "Several rooms", "Whole interior", "Ceilings", "Cabinets", "Trim & doors"],
+  };
+  const LABEL = { new: "New construction", remodel: "Remodel", renovation: "Renovation", restoration: "Restoration", repair: "Repair", painting: "Interior painting" };
+
+  const renderScope = () => {
+    const t = form.jobType.value || "remodel";
+    $("#scope-chips").innerHTML = SCOPE[t]
+      .map((s) => `<label><input type="checkbox" name="scope" value="${s}"><span>${s}</span></label>`).join("");
+  };
+  form.addEventListener("change", (e) => { if (e.target.name === "jobType") { renderScope(); setTimeout(() => go(1), 260); } });
+
+  const size = $("#size"), sizeOut = $("#size-out");
+  const showSize = () => { sizeOut.textContent = +size.value ? `${(+size.value).toLocaleString()} ft²` : "Not sure"; };
+  size.addEventListener("input", showSize);
+
+  // files
+  let files = [];
+  const MAX = 25 * 1024 * 1024;
+  const drop = $("#drop"), list = $("#file-list");
+  const fmt = (b) => b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+  const renderFiles = () => {
+    list.innerHTML = "";
+    files.forEach((f, i) => {
+      const li = document.createElement("li");
+      const thumb = f.type.startsWith("image/")
+        ? Object.assign(document.createElement("img"), { src: URL.createObjectURL(f), alt: "" })
+        : Object.assign(document.createElement("div"), { className: "ext", textContent: (f.name.split(".").pop() || "file").toUpperCase().slice(0, 4) });
+      li.append(thumb);
+      li.insertAdjacentHTML("beforeend", `<span class="nm"></span><small>${fmt(f.size)}</small><button type="button" aria-label="Remove">×</button>`);
+      $(".nm", li).textContent = f.name;
+      $("button", li).onclick = () => { files.splice(i, 1); renderFiles(); };
+      list.append(li);
+    });
+  };
+  const addFiles = (fl) => {
+    const big = [];
+    [...fl].forEach((f) => (f.size > MAX ? big.push(f.name) : files.push(f)));
+    errBox.textContent = big.length ? `Too big (over 25 MB): ${big.join(", ")}` : "";
+    renderFiles();
+  };
+  $("#files").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
+
+  // validation per step
+  const need = (step) => {
+    const bad = [];
+    $$("input[required]", step).forEach((i) => {
+      const ok = i.type === "radio" ? !!form[i.name].value : i.checkValidity() && i.value.trim();
+      i.classList.toggle("bad", !ok && i.type !== "radio");
+      if (!ok) bad.push(i);
+    });
+    return bad;
+  };
+  const MSG = ["Pick the kind of job.", "", "Add the street address, city and a 5-digit ZIP.", "", "Add your name, phone and a valid email."];
+
+  const go = (n) => {
+    if (n > at) {
+      const bad = need(panes[at]);
+      if (bad.length) { errBox.textContent = MSG[at]; bad[0].focus?.(); return; }
+    }
+    errBox.textContent = "";
+    at = Math.max(0, Math.min(panes.length - 1, n));
+    panes.forEach((p, i) => p.classList.toggle("active", i === at));
+    dots.forEach((d, i) => { d.classList.toggle("on", i === at); d.classList.toggle("done", i < at); });
+    $(".progress .bar", form).style.width = `${((at + 1) / panes.length) * 100}%`;
+    $("#back").style.visibility = at ? "visible" : "hidden";
+    $("#next").innerHTML = at === panes.length - 1 ? "Send to WGC <span aria-hidden=\"true\">→</span>" : "Next <span aria-hidden=\"true\">→</span>";
+    if (at === panes.length - 1) renderSummary();
+    const top = form.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * 0.5) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("#next").addEventListener("click", () => (at === panes.length - 1 ? submit() : go(at + 1)));
+  $("#back").addEventListener("click", () => go(at - 1));
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); }
+  });
+
+  // service cards + financing button jump into the wizard pre-filled
+  $$(".svc").forEach((b) => b.addEventListener("click", () => {
+    const r = $(`input[name=jobType][value=${b.dataset.type}]`, form);
+    r.checked = true; renderScope();
+    $("#start").scrollIntoView({ behavior: "smooth" });
+    setTimeout(() => go(1), 500);
+  }));
+  $("[data-financing]").addEventListener("click", () => { form.financing.checked = true; });
+
+  /* ---------- the request: shaped for BuildOne (see INTAKE.md) ---------- */
+  const WORK_TYPE = { new: "new_construction", remodel: "remodel", renovation: "renovation", restoration: "restoration", repair: "remodel", painting: "remodel" };
+  const BUILDING = { residential: "residential", multifamily: "residential", commercial: "commercial" };
+  const val = (n) => (form[n]?.value || "").trim();
+
+  const buildRequest = () => {
+    const t = val("jobType");
+    const scope = $$("input[name=scope]:checked", form).map((i) => i.value);
+    const address = { street: val("street"), city: val("city"), state: "TX", zip: val("zip") };
+    const oneLine = `${address.street}, ${address.city}, ${address.state} ${address.zip}`;
+    const sqft = +size.value || null;
+    const desc = [
+      `${LABEL[t]}${scope.length ? ": " + scope.join(", ") : ""}.`,
+      sqft ? `About ${sqft.toLocaleString()} sq ft.` : "",
+      val("description"),
+    ].filter(Boolean).join(" ");
+    const ref = "WEB-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+    const q = new URLSearchParams(location.search);
+    return {
+      schema: "buildone.intake/v1",
+      requestId: ref,
+      source: "website",
+      site: CFG.site || location.hostname,
+      submittedAt: new Date().toISOString(),
+      client: { name: val("name"), phone: val("phone"), email: val("email"), contactPref: val("contactPref"), address: oneLine },
+      project: {
+        name: `${val("name").split(" ").slice(-1)[0] || "Website"} – ${LABEL[t]}`,
+        jobType: t,
+        workType: WORK_TYPE[t],
+        buildingType: BUILDING[val("propertyType")] || "residential",
+        propertyType: val("propertyType"),
+        scope,
+        sizeSqft: sqft,
+        description: desc,
+        customerNotes: val("description"),
+        address,
+        addressLine: oneLine,
+        timeline: val("timeline"),
+        emergency: val("timeline") === "emergency",
+        budgetRange: val("budget"),
+        financingInterest: form.financing.checked,
+        status: "lead",
+      },
+      attachments: files.map((f) => ({ name: f.name, size: f.size, type: f.type || "application/octet-stream" })),
+      meta: { page: location.href.split("#")[0], referrer: document.referrer || null, utm: Object.fromEntries([...q].filter(([k]) => k.startsWith("utm_"))) },
+    };
+  };
+
+  const TIMELINE = { emergency: "EMERGENCY", asap: "As soon as possible", "1-3mo": "1–3 months", "3-6mo": "3–6 months", planning: "Just planning" };
+  const BUDGET = { "under-10k": "Under $10k", "10-50k": "$10k–50k", "50-150k": "$50k–150k", "150k-plus": "$150k+", unsure: "Not sure yet" };
+
+  const renderSummary = () => {
+    const r = buildRequest(), p = r.project;
+    const rows = [
+      ["Job", LABEL[p.jobType]], ["Where", `${p.address.street || "—"}, ${p.address.city}`],
+      ["Start", TIMELINE[p.timeline]], ["Size", p.sizeSqft ? p.sizeSqft.toLocaleString() + " ft²" : "Not sure"],
+      ["Files", files.length || "None"], ["Budget", BUDGET[p.budgetRange] || "—"],
+    ];
+    $("#summary").replaceChildren(...rows.map(([k, v]) => {
+      const d = document.createElement("div"), b = document.createElement("b");
+      d.textContent = k; b.textContent = v; d.append(b); return d;
+    }));
+  };
+
+  const toEmailBody = (r) => {
+    const p = r.project, c = r.client;
+    return [
+      `New project request ${r.requestId} from the website`,
+      ``,
+      `Job: ${LABEL[p.jobType]} (${p.propertyType})`,
+      p.scope.length ? `Scope: ${p.scope.join(", ")}` : null,
+      p.sizeSqft ? `Size: about ${p.sizeSqft} sq ft` : null,
+      p.customerNotes ? `Notes: ${p.customerNotes}` : null,
+      `Address: ${p.addressLine}`,
+      `Start: ${TIMELINE[p.timeline]}`,
+      `Budget: ${BUDGET[p.budgetRange]}`,
+      p.financingInterest ? `Wants to hear about 0% financing` : null,
+      ``,
+      `Name: ${c.name}`, `Phone: ${c.phone}`, `Email: ${c.email}`, `Best way to reach: ${c.contactPref}`,
+      r.attachments.length ? `\nFiles to attach (${r.attachments.length}): ${r.attachments.map((a) => a.name).join(", ")}` : null,
+    ].filter((l) => l !== null).join("\n");
+  };
+
+  const submit = async () => {
+    const bad = need(panes[at]);
+    if (bad.length) { errBox.textContent = MSG[at]; bad[0].focus(); return; }
+    if (form.company_website.value) return; // bot trap
+    const r = buildRequest();
+    const btn = $("#next");
+    btn.disabled = true; btn.textContent = "Sending…";
+    errBox.textContent = "";
+    let sentByEmail = false;
+    try {
+      if (CFG.intakeUrl) {
+        const fd = new FormData();
+        fd.append("request", JSON.stringify(r));
+        files.forEach((f) => fd.append("files", f, f.name));
+        const res = await fetch(CFG.intakeUrl, { method: "POST", body: fd });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+      } else {
+        const subject = `${r.project.emergency ? "EMERGENCY – " : ""}Project request ${r.requestId}: ${LABEL[r.project.jobType]}`;
+        location.href = `mailto:${CFG.fallbackEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(toEmailBody(r))}`;
+        sentByEmail = true;
+      }
+    } catch (e) {
+      btn.disabled = false; btn.innerHTML = "Try again →";
+      errBox.textContent = "That didn't go through. Please try again, or call (915) 494-5074.";
+      return;
+    }
+    $("#done-ref").textContent = r.requestId;
+    if (sentByEmail) {
+      $("#done-msg").textContent = files.length
+        ? "Your email app opened with everything filled in. Press Send there, and attach your photos/plans to that email."
+        : "Your email app opened with everything filled in. Press Send there and we'll reach out to set up a site visit.";
+    }
+    panes.forEach((p) => p.classList.remove("active"));
+    errBox.textContent = "";
+    $("#wz-done").hidden = false;
+    form.classList.add("sent");
+  };
+
+  renderScope(); showSize();
+})();
