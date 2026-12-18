@@ -588,6 +588,154 @@ function start(host) {
   glowLight.position.set(-10, 10, Z + 7);
   scene.add(glowLight);
 
+
+  /* ================= the crew: people at work in every step ================= */
+  // Simple figures (feet at the origin, facing +z, about 6 ft tall) with hips, shoulders and knees that move.
+  const crew = [];
+  const PG = {
+    leg: new THREE.BoxGeometry(0.42, 2.9, 0.5), torso: new THREE.BoxGeometry(1.35, 2.2, 0.8),
+    arm: new THREE.BoxGeometry(0.32, 2.05, 0.38), head: new THREE.SphereGeometry(0.42, 12, 10),
+    hat: new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), brim: new THREE.CylinderGeometry(0.66, 0.66, 0.08, 14),
+    stripe: new THREE.BoxGeometry(1.38, 0.16, 0.82), boot: new THREE.BoxGeometry(0.46, 0.35, 0.8),
+  };
+  const PM = {
+    vest: [M(0xc9e33a, { roughness: 0.6, emissive: 0xc9e33a, emissiveIntensity: 0.35 }), M(0xf47b20, { roughness: 0.6, emissive: 0xf47b20, emissiveIntensity: 0.3 })],
+    shirt: M(0x3a4552), pants: [M(0x2c3440), M(0x4a4035), M(0x34495e)], boot: M(0x3b2a1e),
+    skin: [M(0x8d5a3b), M(0xc68b59), M(0xe0ac84), M(0x5d3a24)],
+    hat: [M(0xf4f4f2, { roughness: 0.4 }), M(0xf2c230, { roughness: 0.4 }), M(0xf47b20, { roughness: 0.4 }), M(0x2f6bff, { roughness: 0.4 })],
+    reflect: M(0xdfe3e6, { metalness: 0.6, roughness: 0.3 }),
+    suit: M(0x2b2f34), shirtW: M(0xe8eaec),
+  };
+  let pid = 0;
+  const person = ({ vest = pid % 2, hat = pid % 3, skin = pid % 4, pants = pid % 3, noVest = false } = {}) => {
+    pid++;
+    const P = { root: new THREE.Group() };
+    const add = (parent, geo, m, x, y, z) => { const o = mesh(geo, m, x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const leg = (x) => { const g = new THREE.Group(); g.position.set(x, 3, 0); add(g, PG.leg, PM.pants[pants], 0, -1.45, 0); add(g, PG.boot, PM.boot, 0, -2.85, 0.12); P.root.add(g); return g; };
+    P.legL = leg(-0.33); P.legR = leg(0.33);
+    P.body = new THREE.Group(); P.body.position.y = 3; P.root.add(P.body);
+    add(P.body, PG.torso, noVest ? PM.shirtW : PM.vest[vest], 0, 1.1, 0);
+    if (!noVest) { add(P.body, PG.stripe, PM.reflect, 0, 0.75, 0); add(P.body, PG.stripe, PM.reflect, 0, 1.45, 0); }
+    add(P.body, PG.head, PM.skin[skin], 0, 2.68, 0);
+    if (!noVest) { add(P.body, PG.hat, PM.hat[hat], 0, 2.82, 0); add(P.body, PG.brim, PM.hat[hat], 0, 2.84, 0.08); }
+    const arm = (x) => { const g = new THREE.Group(); g.position.set(x, 2.05, 0); add(g, PG.arm, noVest ? PM.suit : PM.shirt, 0, -0.95, 0); add(g, PG.head, PM.skin[skin], 0, -2.0, 0).scale.setScalar(0.42); P.body.add(g); return g; };
+    P.armL = arm(-0.86); P.armR = arm(0.86);
+    return P;
+  };
+  // add a worker to a step: pos [x, y, z], facing (radians), what they're doing; `walk` = [x, z] they pace to
+  const worker = (p, pos, face, act, o = {}) => {
+    const P = person(o.look);
+    P.root.position.set(pos[0], pos[1], pos[2]);
+    P.root.rotation.y = face;
+    P.root.scale.setScalar(1.35); // a touch larger than life so they read from the camera
+    p.g.add(P.root);
+    P.root.traverse((x) => { if (x.isMesh) x.castShadow = true; });
+    crew.push({ P, act, part: p.g, a: [pos[0], pos[2]], b: o.walk, face, phase: Math.random() * 10, speed: o.speed || 2.6, prop: o.prop });
+    if (o.prop) P.body.add(o.prop);
+    return P;
+  };
+  const FL1 = 0.02, FL2 = L2 + 0.55, RF = ROOF + 0.52;
+  const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+
+  { // 01 site work: surveyor at the total station, crew at the utility trench
+    const p = part(0, { until: 2, from: "rise" });
+    const sv = worker(p, [-X - 9, -0.4, Z + 10], 2.4, "look");
+    void sv;
+    p.c(mat.steelDark).rod([-X - 7.5, -0.5, Z + 8.5], [-X - 7.6, 4.6, Z + 8.6], 0.08).rod([-X - 8.4, -0.5, Z + 9.2], [-X - 7.6, 4.6, Z + 8.6], 0.08).rod([-X - 6.9, -0.5, Z + 9.4], [-X - 7.6, 4.6, Z + 8.6], 0.08);
+    p.b(mat.yellow).box(0.8, 0.7, 0.8, -X - 7.6, 5, Z + 8.6);
+    worker(p, [-32.5, -0.4, 58], Math.PI / 2, "shovel");
+    worker(p, [-32.5, -0.4, 72], Math.PI / 2, "shovel");
+    worker(p, [-26, -0.4, 50], 0, "walk", { walk: [-26, 92], speed: 3 });
+    p.done();
+  }
+  { // 02 foundations: rebar crew tying the mat, a finisher walking the forms
+    const p = part(1, { until: 2, from: "rise" });
+    worker(p, [-22, 0, -8], 0.4, "bend");
+    worker(p, [-6, 0, 10], 2.6, "bend");
+    worker(p, [14, 0, -4], -1.2, "bend");
+    worker(p, [30, 0, 12], 3.6, "bend");
+    worker(p, [-X - 3, -0.4, -20], 0, "walk", { walk: [-X - 3, 20] });
+    p.done();
+  }
+  { // 03 steel: ironworkers bolting connections inside, connectors walking the new floor deck
+    const p = part(2, { until: 4, from: "rise" });
+    worker(p, [-21 + 1.6, FL1, -9], -Math.PI / 2, "overhead");
+    worker(p, [0 + 1.6, FL1, 9], -Math.PI / 2, "overhead");
+    worker(p, [21 - 1.6, FL1, -9], Math.PI / 2, "overhead");
+    worker(p, [-30, FL2, -4], 0, "walk", { walk: [10, -4] });
+    worker(p, [12, FL2, 14], 0, "walk", { walk: [-24, 14], speed: 2.2 });
+    worker(p, [30, FL2, -16], 0.6, "hammer");
+    p.done();
+  }
+  { // 04 roof: roofers on the membrane, a tech at the rooftop unit
+    const p = part(3, { until: 4, from: "rise" });
+    worker(p, [-30, RF, 14], 0.3, "bend");
+    worker(p, [-20, RF, 18], -0.5, "bend");
+    worker(p, [10, RF, -14], 0, "walk", { walk: [10, 14], speed: 2 });
+    worker(p, [-8, RF, -8], Math.PI / 2, "hammer");
+    p.done();
+  }
+  { // 05 envelope & MEP: trades inside both floors, ductwork and sprinklers overhead, a panel carrier
+    const p = part(4, { until: 6, from: "rise" });
+    worker(p, [-10, FL2, -1], 0.3, "overhead");
+    worker(p, [10, FL2, -15], -0.4, "overhead");
+    worker(p, [-31, FL1, 4], 1.2, "overhead");
+    worker(p, [-30, FL1, -Z + 5.2], Math.PI, "hammer");           // electrician at the switchgear
+    worker(p, [26, FL1, -12], 0, "walk", { walk: [26, 20] });
+    worker(p, [-36, FL2, 18], 0, "walk", { walk: [20, 18], speed: 2.2, prop: box(0.5, 0.5, 9, mat.pipe, 0.8, 1.5, 0.6) });
+    p.done();
+  }
+  { // 06 storefront: glaziers carrying a pane, finishers inside
+    const p = part(5, { until: 6, from: "rise" });
+    const pane = box(6, 4, 0.12, mat.glass, -1.1, 1.0, 0.9);
+    worker(p, [-30, -0.4, Z + 4.5], 0, "carry", { walk: [-20, Z + 4.5], speed: 1.6, prop: pane });
+    worker(p, [8, FL1, 12], 2.4, "hammer");
+    worker(p, [-24, FL2, 6], 0, "walk", { walk: [24, 6], speed: 2 });
+    worker(p, [20, FL2, -10], -0.7, "overhead");
+    p.done();
+  }
+  { // 07 closeout: superintendent walking the owners to the front door
+    const p = part(6, { from: "rise" });
+    worker(p, [-14, -0.2, Z + 12], Math.PI, "point");
+    worker(p, [-11, -0.2, Z + 15], Math.PI + 0.3, "look", { look: { noVest: true, skin: 2, pants: 0 } });
+    worker(p, [-8.5, -0.2, Z + 14.5], Math.PI - 0.2, "look", { look: { noVest: true, skin: 0, pants: 2 } });
+    p.done();
+  }
+
+  // what each person is doing, every frame
+  function crewTick(t) {
+    for (const c of crew) {
+      if (!c.part.visible) continue;
+      const { P } = c, k = t + c.phase;
+      let legs = 0, armL = 0, armR = 0, bend = 0, armLz = 0, armRz = 0;
+      if (c.b) { // pace between two points, turning at each end
+        const dx = c.b[0] - c.a[0], dz = c.b[1] - c.a[1], len = Math.hypot(dx, dz);
+        const u = (k * c.speed) / len, f = u % 2, back = f > 1, sRaw = back ? 2 - f : f;
+        const s = Math.min(1, Math.max(0, (sRaw - 0.04) / 0.92)); // brief stop at each end
+        P.root.position.x = c.a[0] + dx * s; P.root.position.z = c.a[1] + dz * s;
+        const want = Math.atan2(dx, dz) + (back ? Math.PI : 0);
+        P.root.rotation.y += Math.atan2(Math.sin(want - P.root.rotation.y), Math.cos(want - P.root.rotation.y)) * 0.15;
+        const moving = sRaw > 0.04 && sRaw < 0.96 ? 1 : 0;
+        legs = Math.sin(k * c.speed * 2.4) * 0.55 * moving;
+        armL = -legs * 0.8; armR = legs * 0.8;
+        if (c.act === "carry") { armL = armR = -1.1; legs *= 0.6; }
+        if (c.prop && c.act === "walk") { armL = armR = -0.6; }
+      } else if (c.act === "bend") { bend = 0.95 + Math.sin(k * 1.3) * 0.08; armL = -0.9 + Math.sin(k * 5) * 0.25; armR = -0.9 - Math.sin(k * 5) * 0.25; }
+      else if (c.act === "shovel") { const w = (Math.sin(k * 1.8) + 1) / 2; bend = 0.25 + w * 0.65; armL = -0.6 - w * 0.6; armR = -0.8 - w * 0.6; }
+      else if (c.act === "overhead") { armL = -2.7 + Math.sin(k * 4) * 0.12; armR = -2.9 - Math.sin(k * 4) * 0.12; bend = -0.08; }
+      else if (c.act === "hammer") { armL = -0.7; armR = -1.6 + Math.max(0, Math.sin(k * 6)) * 1.1; bend = 0.15; }
+      else if (c.act === "point") { armR = -1.5 + Math.sin(k * 0.7) * 0.15; armRz = 0.2; armL = 0.1; }
+      else if (c.act === "look") { armL = 0.15; armR = 0.15; P.body.rotation.y = Math.sin(k * 0.4) * 0.35; }
+      P.legL.rotation.x = legs; P.legR.rotation.x = -legs;
+      P.armL.rotation.x = armL; P.armR.rotation.x = armR;
+      P.armL.rotation.z = armLz; P.armR.rotation.z = -armRz;
+      P.body.rotation.x = bend;
+      // keep feet on the floor when bending: knees give a little
+      if (bend > 0.3) { P.legL.rotation.x = P.legR.rotation.x = -0.35 * bend; P.root.position.y = (c.base ??= P.root.position.y) - 0.35 * bend; }
+      else if (c.base !== undefined) P.root.position.y = c.base;
+    }
+  }
+
   /* ---------- animation ---------- */
   let stage = +(document.documentElement.dataset.stage || 0);
   let changedAt = performance.now();
@@ -757,6 +905,7 @@ function start(host) {
     // machines at work
     const t = now / 1000;
     craneTick(dt, t);
+    crewTick(t);
     if (boom) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     // lights come on at closeout
     const lit = stage >= 6 ? 1 : 0;
