@@ -1,0 +1,3 @@
+Textures and sky image from Poly Haven (https://polyhaven.com), released under CC0 (public domain).
+concrete_floor_02, asphalt_02, stone_brick_wall_001, corrugated_iron_02, white_rough_plaster, dry_ground_rocks,
+kloofendal_48d_partly_cloudy_puresky. Resized and recompressed for the web.

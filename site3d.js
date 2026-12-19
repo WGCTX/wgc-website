@@ -5,6 +5,12 @@
  * Units are feet; x = width, z = depth (front faces +z, toward the parking lot), y = up.
  * Listens for "wgc:stage" (0…6); sends "wgc:stage-done" when a step's schedule has finished. */
 import * as THREE from "./vendor/three.module.js";
+import { HDRLoader } from "./vendor/addons/loaders/HDRLoader.js";
+import { EffectComposer } from "./vendor/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "./vendor/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "./vendor/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "./vendor/addons/postprocessing/OutputPass.js";
+import { RoundedBoxGeometry } from "./vendor/addons/geometries/RoundedBoxGeometry.js";
 
 const host = document.getElementById("site3d");
 if (host) start(host);
@@ -20,6 +26,10 @@ function start(host) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   // iPhone/iPad (iPadOS reports itself as a Mac with touch): Safari gives a web page little graphics memory
   const iOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // graphics quality. High: ambient occlusion, full-size textures, bigger shadow map. Phones and tablets start on Low.
+  let qPref = null;
+  try { qPref = localStorage.getItem("wgc3dq"); } catch {}
+  let HQ = qPref ? qPref === "high" : !small && !iOS && !/Android|Mobi/i.test(navigator.userAgent);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -52,6 +62,15 @@ function start(host) {
     scene.environment = pm.fromScene(env, 0.035).texture;
     scene.environmentIntensity = 0.75;
     pm.dispose();
+    new HDRLoader().load("assets/pbr/sky_1k.hdr", (t) => { // photographed clear sky (CC0, Poly Haven)
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      const g = new THREE.PMREMGenerator(renderer);
+      const old = scene.environment;
+      scene.environment = g.fromEquirectangular(t).texture;
+      scene.environmentIntensity = 0.55;
+      old?.dispose(); t.dispose(); g.dispose();
+      wake();
+    });
   }
   scene.add(new THREE.HemisphereLight(0xeef2f6, 0x1d2024, 0.55));
   const sun = new THREE.DirectionalLight(0xfff0da, 3.1);
@@ -185,9 +204,79 @@ function start(host) {
     fence: new THREE.MeshStandardMaterial({ map: fenceTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5 }),
     ao: new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.55 }),
   };
-  const CAR = [0x9aa1a9, 0x23272c, 0xe6e8ea, 0x3d4b5c, 0x7a6a52, 0x5b6168, 0xd9dcdf].map((c) => M(c, { metalness: 0.8, roughness: 0.22 }));
+  const CAR = [0x9aa1a9, 0x23272c, 0xe6e8ea, 0x3d4b5c, 0x7a6a52, 0x5b6168, 0xd9dcdf].map((c) => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 }));
   // thin or see-through things don't cast shadows (saves a lot of shadow work)
   const NO_SHADOW = new Set([mat.rebar, mat.stripe, mat.mullion, mat.glass, mat.lamp, mat.conduit, mat.pipe, mat.fence]);
+
+  /* ---------- photo-scanned surfaces (CC0, Poly Haven), mapped in world space at real-world size ----------
+     Color, surface relief (normal map) and roughness/occlusion come from scanned textures. They're projected from the
+     world position, so a 3-ft footing and an 84-ft slab show the same grain size instead of a stretched picture. */
+  const texLoader = new THREE.TextureLoader();
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const px1 = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+  const FLAT = { diff: px1(255, 255, 255), nor: px1(128, 128, 255), arm: px1(255, 255, 0) };
+  FLAT.diff.colorSpace = THREE.SRGBColorSpace;
+  const SETS = {};
+  const pbrSet = (name) => SETS[name] || (SETS[name] = { diff: { value: FLAT.diff }, nor: { value: FLAT.nor }, arm: { value: FLAT.arm }, hq: null });
+  const loadSets = (hq) => {
+    for (const name in SETS) {
+      if (SETS[name].hq === hq) continue;
+      SETS[name].hq = hq;
+      for (const k of ["diff", "nor", "arm"]) texLoader.load(`assets/pbr/${name}_${k === "nor" ? "nor_gl" : k}${hq ? "" : "_s"}.jpg`, (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
+        t.colorSpace = k === "diff" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        const old = SETS[name][k].value; SETS[name][k].value = t;
+        if (!Object.values(FLAT).includes(old)) old.dispose();
+        wake();
+      });
+    }
+  };
+  // amt: x = how much of the scanned color, y = relief strength, z = occlusion, w = roughness detail
+  const pbr = (m, name, ftPerTile, { diff = 1, nor = 1, ao = 0.6, rough = 1, tint = 1 } = {}) => {
+    const S = pbrSet(name);
+    m.map = null;
+    if (tint !== 1) m.color.multiplyScalar(tint);
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tpDiff: S.diff, tpNor: S.nor, tpArm: S.arm, tpScale: { value: 1 / ftPerTile }, tpK: { value: new THREE.Vector4(diff, nor, ao, rough) } });
+      sh.vertexShader = "varying vec3 vTpP;\nvarying vec3 vTpN;\n" + sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 tpW = vec4(transformed, 1.0); vec3 tpNo = objectNormal;
+        #ifdef USE_INSTANCING
+          tpW = instanceMatrix * tpW; tpNo = mat3(instanceMatrix) * tpNo;
+        #endif
+        vTpP = (modelMatrix * tpW).xyz; vTpN = normalize(mat3(modelMatrix) * tpNo);`);
+      sh.fragmentShader = `uniform sampler2D tpDiff, tpNor, tpArm; uniform float tpScale; uniform vec4 tpK;
+        varying vec3 vTpP; varying vec3 vTpN; vec4 tpArmS; vec2 tpUV;
+        mat3 tpFrame(vec3 eye, vec3 n, vec2 uv) {
+          vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
+          vec3 q1p = cross(q1, n), q0p = cross(n, q0);
+          vec3 T = q1p * st0.x + q0p * st1.x, B = q1p * st0.y + q0p * st1.y;
+          float det = max(dot(T, T), dot(B, B)); float s = det == 0.0 ? 0.0 : inversesqrt(det);
+          return mat3(T * s, B * s, n);
+        }\n` + sh.fragmentShader
+        .replace("#include <map_fragment>", `#include <map_fragment>
+          { vec3 a = abs(vTpN); tpUV = (a.y > max(a.x, a.z) ? vTpP.xz : (a.x > a.z ? vTpP.zy : vTpP.xy)) * tpScale; }
+          tpArmS = texture2D(tpArm, tpUV);
+          vec2 tpUV2 = mat2(0.80, -0.60, 0.60, 0.80) * tpUV * 0.31 + 0.37;
+          vec3 tpC = mix(texture2D(tpDiff, tpUV).rgb, texture2D(tpDiff, tpUV2).rgb, 0.45);
+          diffuseColor.rgb *= mix(vec3(1.0), tpC, tpK.x) * mix(1.0, tpArmS.r, tpK.z);`)
+        .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor * mix(1.0, tpArmS.g * 1.2, tpK.w), 0.04, 1.0);`)
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+          { vec3 mn = texture2D(tpNor, tpUV).xyz * 2.0 - 1.0; mn.xy *= tpK.y; normal = normalize(tpFrame(-vViewPosition, normal, tpUV) * mn); }`);
+    };
+    m.customProgramCacheKey = () => "tp";
+    m.needsUpdate = true;
+    return m;
+  };
+  mat.ground.color.set(0x8f9296); pbr(mat.ground, "dry_ground_rocks", 16, { tint: 0.34, nor: 0.8 });
+  mat.soil.color.set(0xb7aa98); pbr(mat.soil, "dry_ground_rocks", 10, { tint: 0.62, nor: 1.2 });
+  pbr(mat.concrete, "concrete_floor_02", 6.5, { tint: 1.5, nor: 0.7 });
+  pbr(mat.concreteLight, "concrete_floor_02", 6.5, { tint: 1.75, nor: 0.6 });
+  pbr(mat.asphalt, "asphalt_02", 15, { tint: 0.95, nor: 0.8 });
+  pbr(mat.stone, "stone_brick_wall_001", 5.5, { tint: 1.35, nor: 1.1, ao: 0.8 });
+  mat.panel.color.set(0xcfd3d7); mat.panel.metalness = 0.55; mat.panel.roughness = 0.42;
+  pbr(mat.panel, "corrugated_iron_02", 5, { diff: 0, nor: 1.1, ao: 0.4, rough: 0.6 });
+  pbr(mat.membrane, "white_rough_plaster", 7, { diff: 0.6, tint: 1.08, nor: 0.5 });
 
   /* ---------- the schedule engine ---------- */
   const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -573,6 +662,9 @@ function start(host) {
     p.b(mat.rtu).box(8.4, 4.2, 6, x, ROOF + 3.3, z).box(3, 1.2, 6, x - 4.2, ROOF + 2, z);
     p.c(mat.fan).box(2.6, 0.4, 2.6, x + 1.8, ROOF + 5.55, z - 1.3).box(2.6, 0.4, 2.6, x + 1.8, ROOF + 5.55, z + 1.4);
     p.b(mat.duct).box(2, 2, 2, x - 1.8, ROOF + 1.6, z);
+    for (let k = 0; k < 6; k++) p.b(mat.steelDark).box(0.08, 0.16, 5.2, x + 4.24, ROOF + 1.9 + k * 0.5, z).box(7.6, 0.16, 0.08, x, ROOF + 1.9 + k * 0.5, z + 3.02);
+    p.b(mat.steelDark).box(2.9, 0.08, 0.08, x + 1.8, ROOF + 5.8, z - 1.3).box(0.08, 0.08, 2.9, x + 1.8, ROOF + 5.8, z - 1.3).box(2.9, 0.08, 0.08, x + 1.8, ROOF + 5.8, z + 1.4).box(0.08, 0.08, 2.9, x + 1.8, ROOF + 5.8, z + 1.4);
+    p.c(mat.yellow).rod([x - 4.6, ROOF + 0.4, z + 2.4], [x - 4.6, ROOF + 2.4, z + 2.4], 0.1);
   });
   { // curbs, hatch, drains, then the first rooftop units
     const p = part(3, { gap: 0.6, dur: 0.8, label: "Setting curbs, hatch and rooftop units" });
@@ -651,6 +743,17 @@ function start(host) {
     for (const x of [-30, 0, 30]) p.b(mat.lamp).box(1.2, 0.7, 0.6, x, 16, -Z - 1.1);
     p.done();
   }
+  { // interior finishes seen through the glass: partitions, ceiling lights, reception desk
+    const p = part(5, { from: "rise", gap: 0.05, dur: 0.5, label: "Interior finishes and lighting" });
+    const wallW = M(0xe8e3da, { roughness: 0.9 }), wood = M(0x9a7350, { roughness: 0.6 });
+    for (const y of [0.3, L2 + 0.55]) {
+      const h = (y < 1 ? L2 - 0.6 : ROOF - L2 - 1.6);
+      p.b(wallW).box(W - 10, h, 0.4, 0, y + h / 2, 6).box(0.4, h, 20, -24, y + h / 2, 16).box(0.4, h, 20, 16, y + h / 2, 16);
+      for (let x = -X + 6; x < X - 4; x += 8) for (const z of [-18, -6, 14, 22]) p.b(mat.lamp).box(3.6, 0.1, 1.2, x, y + h + 0.05, z);
+    }
+    p.b(wood).box(10, 3.4, 2.6, -10, 1.9, 18); p.b(mat.white).box(10.4, 0.2, 3, -10, 3.7, 18);
+    p.done();
+  }
   { // curtain wall: the crane brings the glass, then it goes in bay by bay
     const p = part(5, { crane: true, from: "pop", gap: 0.07, dur: 0.5, label: "Crane delivers glass; curtain wall goes in" });
     const spans = [[-X + 4.5, -16], [-4, X - 4.5]];
@@ -681,11 +784,49 @@ function start(host) {
     p.as("growz", () => p.b(mat.concrete).box(0.8, 0.5, 62, -74, -0.3, 72).box(0.8, 0.5, 62, 74, -0.3, 72));
     p.done();
   }
+  { // sidewalk control joints every 5 ft, curb ramp, bollards, bench and bin, desert planting bed
+    const p = part(6, { from: "pop", gap: 0.02, dur: 0.4, label: "Sidewalk details and site furnishings" });
+    const joint = M(0x6b6e70, { roughness: 1 });
+    for (let x = -X - 6; x <= X + 6; x += 5) p.b(joint).box(0.1, 0.02, 9, x, -0.245, Z + 5.5);
+    p.b(joint).box(W + 14, 0.02, 0.1, 0, -0.245, Z + 5.5);
+    const ramp = new THREE.Shape(); ramp.moveTo(0, 0); ramp.lineTo(4, 0); ramp.lineTo(0, 0.5); ramp.closePath();
+    const rg = new THREE.ExtrudeGeometry(ramp, { depth: 6, bevelEnabled: false }); rg.translate(0, 0, -3);
+    const rm = mesh(rg, mat.concreteLight, -10, -0.48, Z + 10.1); rm.rotation.y = -Math.PI / 2; p.add(rm);
+    p.b(M(0xd8b13a, { roughness: 0.6 })).box(6, 0.03, 2, -10, -0.2, Z + 9.2); // truncated-dome warning strip
+    for (const x of [-16, -13, -7, -4]) p.unit(() => { p.c(mat.steelDark).rod([x, -0.3, Z + 10.4], [x, 3.2, Z + 10.4], 0.32); p.b(mat.yellow).box(0.7, 0.25, 0.7, x, 3.25, Z + 10.4); });
+    p.unit(() => { // bench
+      p.b(mat.lumber).box(6, 0.18, 1.6, 6, 1.55, Z + 8.6).box(6, 1.1, 0.18, 6, 2.2, Z + 9.3);
+      p.b(mat.steelDark).box(0.2, 1.7, 1.6, 3.4, 0.7, Z + 8.8).box(0.2, 1.7, 1.6, 8.6, 0.7, Z + 8.8);
+    });
+    p.unit(() => p.c(mat.steelDark).box(1.8, 3, 1.8, 10.5, 1.1, Z + 8.8));
+    p.as("growx", () => p.b(mat.soil).box(W + 14, 0.22, 3.6, 0, -0.38, Z + 11.8)); // decomposed-granite bed
+    p.done();
+  }
   { // striping, stall by stall
     const p = part(6, { from: "pop", gap: 0.03, dur: 0.35, label: "Striping" });
     for (const z0 of [43, 85]) for (let x = -66; x <= 66; x += 9.5) { if (Math.abs(x) < 6) continue; p.b(mat.stripe).box(0.35, 0.04, 16, x, -0.33, z0 + 8); }
     p.as("growx", () => p.b(mat.stripe).box(132, 0.04, 0.35, 0, -0.33, 59.5).box(132, 0.04, 0.35, 0, -0.33, 84.5));
     p.b(mat.concrete).box(10, 0.6, 3, 0, -0.25, 51).box(10, 0.6, 3, 0, -0.25, 93);
+    p.done();
+  }
+  { // accessible stall with its access aisle and sign, wheel stops at every stall
+    const p = part(6, { from: "pop", gap: 0.03, dur: 0.4, label: "Accessible parking and wheel stops" });
+    const ada = document.createElement("canvas"); ada.width = ada.height = 256;
+    const g = ada.getContext("2d");
+    g.fillStyle = "#1f5fbf"; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = g.fillStyle = "#fff"; g.lineWidth = 16; g.lineCap = "round";
+    g.beginPath(); g.arc(118, 52, 17, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(112, 80); g.lineTo(106, 150); g.lineTo(168, 150); g.lineTo(190, 205); g.stroke();
+    g.beginPath(); g.moveTo(108, 112); g.lineTo(160, 112); g.stroke();
+    g.beginPath(); g.arc(112, 172, 50, 0.9, 5.2); g.stroke();
+    const at = new THREE.CanvasTexture(ada); at.colorSpace = THREE.SRGBColorSpace; at.anisotropy = maxAniso;
+    const sym = mesh(new THREE.PlaneGeometry(5.5, 5.5), new THREE.MeshStandardMaterial({ map: at, roughness: 0.7 }), -13.75, -0.31, 53);
+    sym.rotation.x = -Math.PI / 2; p.add(sym);
+    const blue = M(0x1f5fbf, { roughness: 0.7 });
+    for (let i = 0; i < 4; i++) p.b(blue).box(0.3, 0.03, 4.2, -8.1 + i * 0.85, -0.32, 46 + i * 0.01, 0.6); // access-aisle hatch
+    p.unit(() => { p.c(mat.steelDark).rod([-13.75, -0.4, 42.2], [-13.75, 6.5, 42.2], 0.12); p.b(blue).box(1.6, 2, 0.08, -13.75, 5.6, 42.15); });
+    const stop = M(0xc9cbcd, { roughness: 0.9 });
+    for (const [z0, head] of [[43, 44.4], [85, 99.6]]) for (let x = -61.25; x <= 66; x += 9.5) { if (Math.abs(x) < 6) continue; p.b(stop).box(6, 0.45, 0.8, x, -0.2, head); }
     p.done();
   }
   { // light poles
@@ -697,25 +838,61 @@ function start(host) {
     });
     p.done();
   }
-  { // trees and planting
+  { // trees and planting: desert willows / mesquite with forked trunks, agaves and boulders in the bed
     const p = part(6, { from: "pop", gap: 0.08, dur: 0.6, label: "Landscaping" });
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const lumpy = (rad) => { const g = new THREE.SphereGeometry(rad, 14, 10), a = g.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const n = 1 + 0.16 * Math.sin(v.x * 2.3 + v.y * 1.7) * Math.cos(v.z * 2.1 - v.y); a.setXYZ(i, v.x * n, v.y * n * 0.78, v.z * n); }
+      g.computeVertexNormals(); return g; };
+    const BLOBS = [lumpy(1), lumpy(1)];
+    const leaf = [M(0x3f5530, { roughness: 0.9 }), M(0x4a5f37, { roughness: 0.9 }), M(0x34482a, { roughness: 0.9 })];
+    const bark = M(0x5a4636, { roughness: 0.95 });
     const tree = (x, z, s) => p.unit(() => {
-      p.b(mat.trunk).box(0.8 * s, 7 * s, 0.8 * s, x, 3 * s - 0.5, z);
-      const c1 = mesh(new THREE.IcosahedronGeometry(4.2 * s, 2), mat.plant2, x, 8.5 * s, z); c1.scale.y = 0.85; p.add(c1);
-      p.add(mesh(new THREE.IcosahedronGeometry(3 * s, 2), mat.plant, x + 1.2 * s, 11 * s, z - 0.6 * s));
+      const top = [x, 4.2 * s, z];
+      p.c(bark).rod([x, -0.5, z], top, 0.42 * s);
+      const forks = 3 + (rnd() < 0.5 ? 1 : 0);
+      for (let f = 0; f < forks; f++) {
+        const a = (f / forks) * Math.PI * 2 + rnd(), d = (2.2 + rnd() * 1.6) * s, end = [x + Math.cos(a) * d, (8 + rnd() * 2.5) * s, z + Math.sin(a) * d];
+        p.c(bark).rod(top, end, 0.24 * s);
+        for (let k = 0; k < 2; k++) {
+          const b = mesh(BLOBS[k], leaf[(f + k) % 3], end[0] + (rnd() - 0.5) * 2 * s, end[1] + (rnd() * 1.4 + 0.6) * s, end[2] + (rnd() - 0.5) * 2 * s);
+          b.scale.setScalar((2.1 + rnd() * 1.1) * s); b.rotation.y = rnd() * 6; p.add(b);
+        }
+      }
+      const c = mesh(BLOBS[0], leaf[1], x, 11.2 * s, z); c.scale.setScalar(2.6 * s); p.add(c);
     });
-    [[-70, 112], [-35, 112], [0, 112], [35, 112], [70, 112], [0, 51], [0, 93], [-58, 36], [58, 36], [-80, 10], [80, -10]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.1 : 0.9));
-    for (let x = -X + 6; x < X - 4; x += 6) { if (Math.abs(x + 10) < 8) continue; const s = mesh(new THREE.IcosahedronGeometry(1.4, 1), x % 12 ? mat.plant : mat.plant2, x, 0.3, Z + 9.6); s.scale.y = 0.75; p.add(s); }
+    [[-70, 112], [-35, 112], [0, 112], [35, 112], [70, 112], [0, 51], [0, 93], [-58, 36], [58, 36], [-80, 10], [80, -10]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.05 : 0.9));
+    const CONE = new THREE.ConeGeometry(0.5, 1, 5), ROCK = new THREE.DodecahedronGeometry(1, 0);
+    const agave = M(0x6f8f86, { roughness: 0.7 }), rock = M(0x8a7f72, { roughness: 1 });
+    for (let x = -X + 4; x < X + 4; x += 5.5) {
+      if (Math.abs(x + 10) < 5) continue;
+      const z = Z + 11.8 + (rnd() - 0.5) * 1.2;
+      if (rnd() < 0.72) p.unit(() => { for (let k = 0; k < 9; k++) { const a = k * 0.7 + rnd(), l = 1.6 + rnd() * 0.8, up = 0.9 + rnd() * 0.9; p.b(agave, CONE).rod([x, -0.25, z], [x + Math.cos(a) * l, up + 0.2, z + Math.sin(a) * l], 0.24); } });
+      else p.unit(() => p.b(rock, ROCK).box(1.6 + rnd(), 0.9 + rnd() * 0.5, 1.3 + rnd(), x, 0.05, z, rnd() * 3));
+    }
     p.done();
   }
   { // cars arrive
     const p = part(6, { from: "slide", off: [0, 0, 60], gap: 0.35, dur: 1.6, label: "Open for business" });
-    const spots = [[-56.5, 51, 0], [-37.5, 51, 3], [-28, 51, 2], [23.5, 51, 1], [42.5, 51, 4], [-47, 93, 5], [-9.5, 93, 6], [33, 93, 0], [61.5, 93, 2]];
+    const spots = [[-61.25, 51, 0], [-42.25, 51, 3], [-23.25, 51, 2], [19.75, 51, 1], [38.75, 51, 4], [-51.75, 93, 5], [-13.75, 93, 6], [29.25, 93, 0], [57.75, 93, 2]];
+    const tyre = new THREE.CylinderGeometry(1.2, 1.2, 0.8, 22), rim = new THREE.CylinderGeometry(0.72, 0.72, 0.84, 14);
+    const head = M(0xf4f6f8, { emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.2 }), tail = M(0x6e1c1c, { roughness: 0.3, metalness: 0.2 });
+    const rimM = M(0xbfc4c9, { metalness: 0.9, roughness: 0.25 });
+    const types = [ // [width, body height, length, cabin length, cabin height, cabin offset]
+      [6.1, 1.85, 14.8, 7.4, 1.75, -0.8], [6.5, 2.4, 15.8, 9.6, 2.15, -1.5], [6.2, 2.0, 15.2, 8.0, 1.9, -1.1]];
+    const geos = types.map(([w, bh, L, cl, ch]) => ({ body: new RoundedBoxGeometry(w, bh, L, 3, 0.6), cab: new RoundedBoxGeometry(w - 0.7, ch, cl, 3, 0.55), roof: new RoundedBoxGeometry(w - 0.95, 0.22, cl - 0.9, 2, 0.1) }));
     spots.forEach(([x, z, c], i) => {
-      const car = new THREE.Group();
-      car.add(mesh(new THREE.BoxGeometry(6.2, 1.9, 14.2), CAR[c], 0, 1.75, 0), mesh(new THREE.BoxGeometry(5.6, 1.7, 7.4), mat.cabGlass, 0, 3.5, -0.6));
-      for (const [a, b] of [[-3, 4.6], [3, 4.6], [-3, -4.6], [3, -4.6]]) { const w = mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.8, 16), mat.rubber, a, 1.05, b); w.rotation.z = Math.PI / 2; car.add(w); }
-      car.position.set(x, -0.45, z); car.rotation.y = (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.05;
+      const t = i % 3, [w, bh, L, cl, ch, co] = types[t], G = geos[t], car = new THREE.Group(), y0 = 1.25;
+      car.add(mesh(G.body, CAR[c], 0, y0 + bh / 2, 0));
+      car.add(mesh(G.cab, mat.cabGlass, 0, y0 + bh + ch / 2 - 0.25, co));
+      car.add(mesh(G.roof, CAR[c], 0, y0 + bh + ch - 0.2, co));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const a = mesh(tyre, mat.rubber, sx * (w / 2 - 0.45), 1.2, sz * (L / 2 - 3)); a.rotation.z = Math.PI / 2; car.add(a);
+        const b = mesh(rim, rimM, sx * (w / 2 - 0.42), 1.2, sz * (L / 2 - 3)); b.rotation.z = Math.PI / 2; car.add(b);
+      }
+      for (const sx of [-1, 1]) { const hl = mesh(UNIT, head, sx * (w / 2 - 1), y0 + bh * 0.62, L / 2 + 0.02); hl.scale.set(1.3, 0.35, 0.1); car.add(hl); }
+      for (const sx of [-1, 1]) { const tl = mesh(UNIT, tail, sx * (w / 2 - 0.9), y0 + bh * 0.66, -L / 2 - 0.02); tl.scale.set(1.4, 0.4, 0.1); car.add(tl); }
+      car.position.set(x, -0.45, z); car.rotation.y = (z < 70 ? Math.PI : 0) + (((i * 37) % 7) - 3) * 0.008;
       p.add(car);
     });
     p.done();
@@ -727,10 +904,10 @@ function start(host) {
   /* ================= the crew ================= */
   const crew = [];
   const PG = {
-    leg: new THREE.BoxGeometry(0.42, 2.9, 0.5), torso: new THREE.BoxGeometry(1.35, 2.2, 0.8),
-    arm: new THREE.BoxGeometry(0.32, 2.05, 0.38), head: new THREE.SphereGeometry(0.42, 12, 10),
+    leg: new THREE.CapsuleGeometry(0.23, 2.45, 4, 10), torso: new RoundedBoxGeometry(1.3, 2.2, 0.78, 3, 0.3),
+    arm: new THREE.CapsuleGeometry(0.17, 1.72, 4, 8), head: new THREE.SphereGeometry(0.42, 16, 12),
     hat: new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), brim: new THREE.CylinderGeometry(0.66, 0.66, 0.08, 14),
-    stripe: new THREE.BoxGeometry(1.38, 0.16, 0.82), boot: new THREE.BoxGeometry(0.46, 0.35, 0.8),
+    stripe: new RoundedBoxGeometry(1.36, 0.16, 0.84, 2, 0.06), boot: new RoundedBoxGeometry(0.5, 0.38, 0.86, 2, 0.12),
   };
   const PM = {
     vest: [M(0xc9e33a, { roughness: 0.6, emissive: 0xc9e33a, emissiveIntensity: 0.35 }), M(0xf47b20, { roughness: 0.6, emissive: 0xf47b20, emissiveIntensity: 0.3 })],
@@ -761,7 +938,7 @@ function start(host) {
     const P = person(o.look);
     P.root.position.set(pos[0], pos[1], pos[2]);
     P.root.rotation.y = face;
-    P.root.scale.setScalar(1.35); // a touch larger than life so they read from the camera
+    P.root.scale.setScalar(1.25); // a touch larger than life so they read from the camera
     if (o.prop) { o.prop.castShadow = false; P.body.add(o.prop); }
     p.add(P.root, { keepShadow: true });
     crew.push({ P, act, part: p.g, a: [pos[0], pos[2]], b: o.walk, base: pos[1], phase: Math.random() * 10, speed: o.speed || 2.6, prop: o.prop });
@@ -987,15 +1164,28 @@ function start(host) {
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
 
+  // High quality draws through a post-process chain: scene (4x MSAA) -> ground-truth ambient occlusion -> tone map
+  let composer = null;
+  const buildComposer = () => {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    composer.addPass(new RenderPass(scene, camera));
+    const ao = new GTAOPass(scene, camera, 1, 1);
+    ao.updateGtaoMaterial({ radius: 3.5, distanceExponent: 1.4, thickness: 2.5, scale: 1.1, samples: 16, distanceFallOff: 1 });
+    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
+    ao.blendIntensity = 0.9;
+    composer.addPass(ao);
+    composer.addPass(new OutputPass());
+  };
   // resolution: sharp on every screen, but capped in total pixels so big or high-DPI screens stay smooth
   let quality = 1, shift = 0;
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    const budget = iOS ? (small ? 1.1e6 : 2.6e6) : small ? 1.9e6 : 4.2e6;
+    const budget = iOS ? (small ? 1.1e6 : 2.6e6) : small ? 1.9e6 : HQ ? 3.4e6 : 4.2e6;
     const ratio = Math.min(devicePixelRatio || 1, iOS ? 1.75 : 2, Math.sqrt(budget / (w * h))) * quality;
     renderer.setPixelRatio(Math.max(0.7, ratio));
     renderer.setSize(w, h, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / h;
     shift = w > 900 && w / h > 1.25 ? 0.19 : 0;
     if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else camera.clearViewOffset();
@@ -1018,6 +1208,7 @@ function start(host) {
     if (raw > Math.max(cap * 1.6, 0.024)) slowT += raw; else slowT = Math.max(0, slowT - raw * 0.5);
     if (slowT < 2) return;
     slowT = 0;
+    if (HQ && !qPref) { setQuality(false); return; } // too slow for High: step down to Low first (not remembered)
     if (quality > 0.7) { quality -= 0.1; resize(); } // shadows stay on: switching them off recompiles every material (a visible stall)
   };
   const wake = () => { if (visible && !running && !lost) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
@@ -1116,7 +1307,22 @@ function start(host) {
   }
 
   /* ---------- the frame ---------- */
-  const draw = () => renderer.render(scene, camera);
+  const draw = () => (HQ && composer ? composer.render() : renderer.render(scene, camera));
+  const qBtn = document.getElementById("q3d");
+  const setQuality = (hq, save) => {
+    HQ = hq;
+    if (save) { qPref = hq ? "high" : "low"; try { localStorage.setItem("wgc3dq", qPref); } catch {} }
+    if (hq && !composer) buildComposer();
+    renderer.setClearColor(0x141618, hq ? 1 : 0); // the AO pass needs an opaque frame; same color as the page
+    const sm = iOS ? 1024 : hq ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    loadSets(hq);
+    qBtn?.setAttribute("aria-pressed", String(hq));
+    if (qBtn) qBtn.title = hq ? "High quality (click for faster)" : "Fast mode (click for high quality)";
+    resize(); wake();
+  };
+  qBtn?.addEventListener("click", () => setQuality(!HQ, true));
+  setQuality(HQ);
   function frame(now) {
     const raw = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
