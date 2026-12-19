@@ -1116,6 +1116,7 @@ function start(host) {
   }
 
   /* ---------- the frame ---------- */
+  const draw = () => renderer.render(scene, camera);
   function frame(now) {
     const raw = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
@@ -1143,7 +1144,7 @@ function start(host) {
     const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
     camera.lookAt(target);
-    renderer.render(scene, camera);
+    draw();
 
     if (visible && !document.hidden && !lost) requestAnimationFrame(frame);
     else running = false;
@@ -1161,4 +1162,33 @@ function start(host) {
   for (const p of parts) { p.g.visible = false; for (const r of p.objs) r.o.visible = false; }
   host.classList.add("ready");
   document.documentElement.dataset.sim = "on";
+
+  // ?bench: test hook for before/after pictures and timing (jump to a finished step, time frames without waiting)
+  if (/[?&]bench\b/.test(location.search)) window.__wgc = {
+    renderer, scene, camera,
+    show(s = 6, a = HOME, p = 1.08, z = 1) {
+      document.dispatchEvent(new CustomEvent("wgc:stage", { detail: s }));
+      stageAt = nowS() - 1e4; for (const n of [2, 3, 4, 5]) { placed[n] = n <= s; placedAt[n] = nowS() - 1e4; }
+      for (let i = 0; i < 3; i++) tickParts(nowS(), 1);
+      az = a; pol = p; zoomGoal = zoom = z; spin = 0; userAt = performance.now() + 1e9;
+      const [m, ty] = FRAME[Math.min(s, 6)]; rMul = m; target.set(0, ty, 14);
+      const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345, r = base * rMul * zoom;
+      camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
+      camera.lookAt(target);
+      draw();
+      return { draws: renderer.info.render.calls, tris: renderer.info.render.triangles, px: [el.width, el.height] };
+    },
+    async bench(n = 30) { // CPU ms to issue a frame, and GPU ms to draw it (GPU timer, where the browser has one)
+      const gl = renderer.getContext(), ext = gl.getExtension("EXT_disjoint_timer_query_webgl2"), qs = [];
+      const c0 = performance.now();
+      for (let i = 0; i < n; i++) {
+        const q = ext && gl.createQuery(); if (q) gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+        draw(); if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(q); }
+      }
+      const cpu = (performance.now() - c0) / n;
+      await new Promise((r) => setTimeout(r, 1200));
+      const g = qs.slice(3).map((q) => gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6).sort((a, b) => a - b);
+      return { cpuMs: +cpu.toFixed(2), gpuMs: g.length ? +g[g.length >> 1].toFixed(2) : null, draws: renderer.info.render.calls, tris: renderer.info.render.triangles, px: [el.width, el.height], quality };
+    },
+  };
 }
