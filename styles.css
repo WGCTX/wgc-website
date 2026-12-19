@@ -312,7 +312,13 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .bb-head{display:flex;align-items:center;gap:14px;margin-bottom:12px;pointer-events:none}
 .bb-label{font:600 12px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--orange)}
 .buildbar .stage-tag{position:static;background:rgba(20,22,24,.6)}
-.buildbar .drag-hint{position:static;margin-left:auto;color:var(--muted)}
+.view-ctl{margin-left:auto;display:flex;align-items:center;gap:6px;pointer-events:auto}
+.buildbar .drag-hint{position:static;display:inline-flex;align-items:center;gap:7px;color:var(--text);font-size:12.5px;background:rgba(20,22,24,.6);border:1px solid var(--line);padding:6px 12px 6px 9px;border-radius:999px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hand{width:18px;height:18px;fill:none;stroke:var(--orange);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;animation:handnudge 2.4s ease-in-out infinite;transform-origin:50% 80%}
+@keyframes handnudge{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-3px) rotate(-8deg)}75%{transform:translateX(3px) rotate(8deg)}}
+.site3d.touched~.buildbar .hand,.hero.touched .hand{animation:none}
+.zoom-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(20,22,24,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:var(--text);font:600 18px/1 var(--body);cursor:pointer;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.zoom-btn:hover{background:var(--panel2);border-color:var(--orange)}
 .buildbar .steps{flex-direction:row;gap:6px}
 .buildbar .steps li{flex:1;min-width:0}
 .buildbar .step{display:block;height:100%;padding:11px 12px 13px;background:rgba(20,22,24,.55);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:14px;line-height:1.25;position:relative;overflow:hidden}
@@ -351,6 +357,9 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .buildbar{order:1;padding:0 0 0 16px;margin-top:-56px;z-index:2}
   .bb-head{padding-right:16px;gap:10px}
   .bb-label{display:none}
+  .buildbar .drag-hint{width:32px;height:32px;padding:0;justify-content:center}
+  .hint-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .buildbar .stage-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .buildbar .steps{overflow-x:auto;scrollbar-width:none;padding-right:16px;scroll-snap-type:x proximity}
   .buildbar .steps::-webkit-scrollbar{display:none}
   .buildbar .steps li{flex:0 0 auto;scroll-snap-align:start}

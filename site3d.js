@@ -754,14 +754,30 @@ function start(host) {
   const target = new THREE.Vector3(0, 6, 18), tGoal = new THREE.Vector3();
   let rMul = FRAME[0][0];
   const el = renderer.domElement;
-  el.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); host.classList.add("grab"); });
+  // zoom: +/− buttons, pinch on touch screens, Ctrl/⌘ + scroll on desktop (a plain scroll still scrolls the page)
+  let zoom = 1, zoomGoal = 1;
+  const ZMIN = 0.45, ZMAX = 1.6;
+  const zoomBy = (f) => { zoomGoal = Math.min(ZMAX, Math.max(ZMIN, zoomGoal * f)); userAt = performance.now(); host.closest(".hero")?.classList.add("touched"); wake(); };
+  document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoomBy(+b.dataset.zoom > 0 ? 0.8 : 1.25)));
+  el.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0025)); }, { passive: false });
+  const touches = new Map();
+  let pinch0 = 0, pinchZoom = 1;
+  const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  el.addEventListener("pointerdown", (e) => {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) { pinch0 = spread(); pinchZoom = zoomGoal; dragging = false; return; }
+    dragging = true; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); host.classList.add("grab");
+    host.closest(".hero")?.classList.add("touched");
+  });
   el.addEventListener("pointermove", (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2 && pinch0) { zoomGoal = Math.min(ZMAX, Math.max(ZMIN, pinchZoom * pinch0 / spread())); userAt = performance.now(); wake(); return; }
     if (!dragging) return;
     az -= (e.clientX - lastX) * 0.007;
     pol = Math.min(1.36, Math.max(0.6, pol - (e.clientY - lastY) * 0.004));
     lastX = e.clientX; lastY = e.clientY; userAt = performance.now(); wake();
   });
-  const up = () => { dragging = false; host.classList.remove("grab"); };
+  const up = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch0 = 0; dragging = false; host.classList.remove("grab"); };
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
 
@@ -922,7 +938,8 @@ function start(host) {
     spin = damp(spin, !dragging && now - userAt > 2500 ? 0.045 : 0, 1.2, dt);
     az += spin * dt;
     const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345;
-    const r = base * rMul;
+    zoom = damp(zoom, zoomGoal, 6, dt);
+    const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
     camera.lookAt(target);
     renderer.render(scene, camera);
