@@ -8,12 +8,16 @@
   /* ---------- nav ---------- */
   const nav = $(".nav");
   const sticky = $(".sticky-cta");
+  const startEl = $("#start");
+  let ticking = false;
   const onScroll = () => {
+    ticking = false;
     nav.classList.toggle("scrolled", scrollY > 30);
-    const start = $("#start").getBoundingClientRect();
-    sticky.classList.toggle("show", scrollY > innerHeight * 0.8 && (start.top > innerHeight || start.bottom < 0));
+    // clientHeight, not innerHeight: on iPhone innerHeight changes as Safari's toolbar shrinks and grows
+    const vh = document.documentElement.clientHeight, start = startEl.getBoundingClientRect();
+    sticky.classList.toggle("show", scrollY > vh * 0.8 && (start.top > vh || start.bottom < 0));
   };
-  addEventListener("scroll", onScroll, { passive: true });
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();
   $(".menu").addEventListener("click", (e) => {
     const open = nav.classList.toggle("open");

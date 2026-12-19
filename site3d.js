@@ -18,6 +18,8 @@ function start(host) {
     return;
   }
   const small = Math.min(innerWidth, innerHeight) < 700;
+  // iPhone/iPad (iPadOS reports itself as a Mac with touch): Safari gives a web page little graphics memory
+  const iOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -990,8 +992,8 @@ function start(host) {
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    const budget = small ? 1.9e6 : 4.2e6;
-    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(budget / (w * h))) * quality;
+    const budget = iOS ? (small ? 1.1e6 : 2.6e6) : small ? 1.9e6 : 4.2e6;
+    const ratio = Math.min(devicePixelRatio || 1, iOS ? 1.75 : 2, Math.sqrt(budget / (w * h))) * quality;
     renderer.setPixelRatio(Math.max(0.7, ratio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -999,10 +1001,12 @@ function start(host) {
     if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };
-  new ResizeObserver(() => { resize(); wake(); }).observe(host);
+  // only rebuild the drawing surface when the box really changes size (iPhone fires resizes while scrolling)
+  let lastW = 0, lastH = 0;
+  new ResizeObserver(() => { const w = host.clientWidth, h = host.clientHeight; if (w === lastW && h === lastH) return; lastW = w; lastH = h; resize(); wake(); }).observe(host);
   resize();
 
-  let running = false, visible = false, last = performance.now(), dtAvg = 1 / 60;
+  let lost = false, running = false, visible = false, last = performance.now(), dtAvg = 1 / 60;
   // if a device can't keep up, step the resolution down a little, then drop shadows, before dropping frames
   let slowT = 0, cap = 1 / 60, capSeen = 0, warm = 0;
   const adapt = (raw) => {
@@ -1016,7 +1020,7 @@ function start(host) {
     slowT = 0;
     if (quality > 0.7) { quality -= 0.1; resize(); } // shadows stay on: switching them off recompiles every material (a visible stall)
   };
-  const wake = () => { if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+  const wake = () => { if (visible && !running && !lost) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
 
   /* ---------- crane: follows the schedule ---------- */
@@ -1141,10 +1145,15 @@ function start(host) {
     camera.lookAt(target);
     renderer.render(scene, camera);
 
-    if (visible && !document.hidden) requestAnimationFrame(frame);
+    if (visible && !document.hidden && !lost) requestAnimationFrame(frame);
     else running = false;
   }
   document.addEventListener("visibilitychange", wake);
+
+  // iPhone Safari drops the graphics context when memory runs short or the tab sleeps: stop drawing, show the
+  // photo, and bring the 3D back when the browser hands the context back (three.js re-uploads everything)
+  el.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; host.classList.add("ctx-lost"); });
+  el.addEventListener("webglcontextrestored", () => { lost = false; host.classList.remove("ctx-lost"); resize(); wake(); });
 
   // compile every shader up front (all pieces shown once) so the first appearance of anything doesn't hitch
   for (const p of parts) { p.g.visible = true; for (const r of p.objs) r.o.visible = true; }
