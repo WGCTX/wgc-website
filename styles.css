@@ -109,7 +109,7 @@ h2 em,h1 em{font-style:normal;color:var(--orange)}
 .house3d canvas{display:block;width:100%!important;height:100%!important}
 .house3d.no-webgl{background:url("assets/job-site.jpg") center/cover;opacity:.5}
 .drag-hint{position:absolute;right:16px;top:14px;font-size:12px;color:var(--dim);letter-spacing:.06em;pointer-events:none}
-.stage-tag{position:absolute;left:20px;bottom:18px;font:600 13px var(--body);color:var(--muted);background:rgba(20,22,24,.7);border:1px solid var(--line);padding:8px 14px;border-radius:999px;backdrop-filter:blur(6px)}
+.stage-tag{position:absolute;left:20px;bottom:18px;font:600 13px var(--body);color:var(--muted);background:rgba(20,22,24,.85);border:1px solid var(--line);padding:8px 14px;border-radius:999px}
 .stage-tag span{color:var(--cyan)}
 .stage-tag b{color:var(--text);margin-left:8px}
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -311,17 +311,17 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .buildbar>*{pointer-events:auto}
 .bb-head{display:flex;align-items:center;gap:14px;margin-bottom:12px;pointer-events:none}
 .bb-label{font:600 12px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--orange)}
-.buildbar .stage-tag{position:static;background:rgba(20,22,24,.6)}
+.buildbar .stage-tag{position:static;background:rgba(20,22,24,.85)}
 .view-ctl{margin-left:auto;display:flex;align-items:center;gap:6px;pointer-events:auto}
-.buildbar .drag-hint{position:static;display:inline-flex;align-items:center;gap:7px;color:var(--text);font-size:12.5px;background:rgba(20,22,24,.6);border:1px solid var(--line);padding:6px 12px 6px 9px;border-radius:999px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.buildbar .drag-hint{position:static;display:inline-flex;align-items:center;gap:7px;color:var(--text);font-size:12.5px;background:rgba(20,22,24,.82);border:1px solid var(--line);padding:6px 12px 6px 9px;border-radius:999px;}
 .hand{width:18px;height:18px;fill:none;stroke:var(--orange);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;animation:handnudge 2.4s ease-in-out infinite;transform-origin:50% 80%}
 @keyframes handnudge{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-3px) rotate(-8deg)}75%{transform:translateX(3px) rotate(8deg)}}
 .site3d.touched~.buildbar .hand,.hero.touched .hand{animation:none}
-.zoom-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(20,22,24,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:var(--text);font:600 18px/1 var(--body);cursor:pointer;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.zoom-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(20,22,24,.82);color:var(--text);font:600 18px/1 var(--body);cursor:pointer;display:grid;place-items:center;transition:background .2s,border-color .2s}
 .zoom-btn:hover{background:var(--panel2);border-color:var(--orange)}
 .buildbar .steps{flex-direction:row;gap:6px}
 .buildbar .steps li{flex:1;min-width:0}
-.buildbar .step{display:block;height:100%;padding:11px 12px 13px;background:rgba(20,22,24,.55);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:14px;line-height:1.25;position:relative;overflow:hidden}
+.buildbar .step{display:block;height:100%;padding:11px 12px 13px;background:rgba(20,22,24,.8);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.25;position:relative;overflow:hidden}
 .buildbar .step span{display:block;font-size:13px;margin-bottom:3px;padding:0}
 .buildbar .step small{display:none}
 .buildbar .step::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--orange);transition:width .4s}
@@ -330,6 +330,17 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .buildbar .step.active::after{width:100%}
 .step-desc{margin:12px 0 0;color:#c9cdd1;font-size:15px;min-height:1.5em;max-width:760px}
 #divisions .stats{margin-top:56px}
+
+
+/* construction sim: live "now" line and Explore toggle */
+.task-now{margin:0 0 10px;min-height:20px;display:flex;align-items:center;gap:9px;font:600 13px var(--body);letter-spacing:.02em;color:var(--text);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.task-now:not(:empty)::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 0 rgba(244,123,32,.6);animation:pulse 1.4s infinite}
+.task-now.done::before{background:#5fd38d;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(244,123,32,.55)}100%{box-shadow:0 0 0 9px rgba(244,123,32,0)}}
+.explore-btn{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(20,22,24,.82);color:var(--text);font:600 12.5px var(--body);cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.explore-btn:hover{border-color:var(--orange)}
+.explore-btn[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#141618}
+.hero.exploring .site3d{touch-action:none}
 
 /* responsive */
 @media (max-width:980px){
@@ -358,6 +369,8 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .bb-head{padding-right:16px;gap:10px}
   .bb-label{display:none}
   .buildbar .drag-hint{width:32px;height:32px;padding:0;justify-content:center}
+  .explore-btn{padding:0 11px}
+  .task-now{font-size:12.5px;padding-right:16px}
   .hint-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .buildbar .stage-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .buildbar .steps{overflow-x:auto;scrollbar-width:none;padding-right:16px;scroll-snap-type:x proximity}

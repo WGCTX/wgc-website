@@ -49,9 +49,10 @@
   const steps = $$(".step");
   const names = steps.map((s) => s.childNodes[1].textContent.trim());
   const descs = steps.map((s) => $("small", s).textContent.trim());
-  const STEP_MS = 3800, HOLD_MS = 7500;
-  const CRANE_STEPS = [2, 3, 4, 5]; // steps the crane finishes in the 3D
-  let stage = 0, timer = null, userTouched = false, waitingFor = -1;
+  const STEP_MS = 3800, HOLD_MS = 7500, NEXT_MS = 1800;
+  let stage = 0, timer = null, userTouched = false;
+  // with the 3D running, each step lasts as long as its construction schedule (the 3D says when it's done)
+  const sim = () => { const h = $("#site3d"); return !!h && !h.classList.contains("no-webgl"); };
   const setStage = (n) => {
     stage = n;
     steps.forEach((s, i) => { s.classList.toggle("active", i === n); s.classList.toggle("done", i < n); });
@@ -65,21 +66,18 @@
     if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: steps[n].parentElement.offsetLeft - 16, behavior: "smooth" });
   };
   const advance = () => {
-    waitingFor = -1;
     if (userTouched) return;
     setStage(stage >= steps.length - 1 ? 0 : stage + 1);
     play();
   };
-  // in crane steps, move on once the crane has set the step's last piece (with a fallback if the 3D is paused)
   const play = () => {
     clearTimeout(timer);
-    if (CRANE_STEPS.includes(stage) && document.documentElement.dataset.crane === "on") { waitingFor = stage; timer = setTimeout(advance, 26000); return; }
-    timer = setTimeout(advance, stage >= steps.length - 1 ? HOLD_MS : STEP_MS);
+    timer = setTimeout(advance, sim() ? 60000 : stage >= steps.length - 1 ? HOLD_MS : STEP_MS); // fallback if the 3D is paused
   };
-  document.addEventListener("wgc:crane-set", (e) => {
-    if (e.detail !== waitingFor || userTouched) return;
-    clearTimeout(timer); waitingFor = -1;
-    timer = setTimeout(advance, 2200);
+  document.addEventListener("wgc:stage-done", (e) => {
+    if (e.detail !== stage || userTouched) return;
+    clearTimeout(timer);
+    timer = setTimeout(advance, stage >= steps.length - 1 ? HOLD_MS : NEXT_MS);
   });
   steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearTimeout(timer); setStage(+s.dataset.step); }));
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) setStage(steps.length - 1);
