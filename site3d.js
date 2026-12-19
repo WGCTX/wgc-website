@@ -28,7 +28,7 @@ function start(host) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x141618, 360, 700);
-  const camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
+  const camera = new THREE.PerspectiveCamera(30, 1, 8, 1600);
 
   /* ---------- light: sky reflections, sun, fill ---------- */
   { // a small sky made on the fly gives steel and glass something real to reflect
@@ -492,7 +492,7 @@ function start(host) {
   }
   { // slab on grade, poured across
     const p = part(1, { from: "growx", dur: 2.8, label: "Pouring the slab on grade" });
-    p.b(mat.concrete).box(W + 1.4, 0.55, D + 1.4, 0, -0.28, 0);
+    p.b(mat.concrete).box(W + 1.4, 0.6, D + 1.4, 0, -0.24, 0);
     const ao = mesh(new THREE.PlaneGeometry(W + 44, D + 44), mat.ao, 0, -0.38, 0); ao.rotation.x = -Math.PI / 2;
     p.add(ao, { mode: "pop", keepShadow: true });
     p.done();
@@ -563,7 +563,7 @@ function start(host) {
   }
   { // membrane rolled out
     const p = part(3, { from: "growx", gap: 0.9, dur: 1.4, label: "Rolling out the roof membrane" });
-    for (const z of [-Z + 6.8, -Z + 20.3, -Z + 33.8, -Z + 47.3]) p.b(mat.membrane).box(W + 0.6, 0.35, 13.6, 0, ROOF + 0.34, z);
+    [-Z + 6.8, -Z + 20.3, -Z + 33.8, -Z + 47.3].forEach((z, i) => p.b(mat.membrane).box(W + 0.6, 0.35, 13.6, 0, ROOF + 0.36 + (i % 2) * 0.06, z));
     p.done();
   }
   const rtu = (p, x, z) => p.unit(() => {
@@ -672,7 +672,7 @@ function start(host) {
   /* ================= 07 site finishes & closeout ================= */
   { // paving swept across the lot, sidewalks, curbs
     const p = part(6, { from: "growx", gap: 0.5, dur: 2.4, label: "Paving the parking lot and sidewalks" });
-    p.b(mat.asphalt).box(148, 0.14, 62, 0, -0.5, 72);
+    p.b(mat.asphalt).box(148, 0.16, 62, 0, -0.44, 72);
     p.b(mat.concreteLight).box(W + 14, 0.3, 9, 0, -0.4, Z + 5.5);
     p.as("growz", () => p.b(mat.concreteLight).box(10, 0.3, 22, -10, -0.42, Z + 12));
     p.b(mat.concrete).box(148, 0.5, 0.8, 0, -0.3, 41).box(148, 0.5, 0.8, 0, -0.3, 103);
@@ -681,8 +681,8 @@ function start(host) {
   }
   { // striping, stall by stall
     const p = part(6, { from: "pop", gap: 0.03, dur: 0.35, label: "Striping" });
-    for (const z0 of [43, 85]) for (let x = -66; x <= 66; x += 9.5) { if (Math.abs(x) < 6) continue; p.b(mat.stripe).box(0.35, 0.04, 16, x, -0.41, z0 + 8); }
-    p.as("growx", () => p.b(mat.stripe).box(132, 0.04, 0.35, 0, -0.41, 59.5).box(132, 0.04, 0.35, 0, -0.41, 84.5));
+    for (const z0 of [43, 85]) for (let x = -66; x <= 66; x += 9.5) { if (Math.abs(x) < 6) continue; p.b(mat.stripe).box(0.35, 0.04, 16, x, -0.33, z0 + 8); }
+    p.as("growx", () => p.b(mat.stripe).box(132, 0.04, 0.35, 0, -0.33, 59.5).box(132, 0.04, 0.35, 0, -0.33, 84.5));
     p.b(mat.concrete).box(10, 0.6, 3, 0, -0.25, 51).box(10, 0.6, 3, 0, -0.25, 93);
     p.done();
   }
@@ -1004,13 +1004,17 @@ function start(host) {
 
   let running = false, visible = false, last = performance.now(), dtAvg = 1 / 60;
   // if a device can't keep up, step the resolution down a little, then drop shadows, before dropping frames
-  let slowT = 0;
+  let slowT = 0, cap = 1 / 60, capSeen = 0, warm = 0;
   const adapt = (raw) => {
-    if (raw > 0.022) slowT += raw; else slowT = Math.max(0, slowT - raw * 0.3);
-    if (slowT < 1) return;
+    if (raw <= 0) return;
+    warm += raw;
+    // the screen's own pace: the fastest frames seen lately (60, 120, or 30 in Low Power Mode)
+    if (raw < cap * 0.9 || (capSeen += raw) > 3) { cap = raw < cap * 0.9 ? Math.max(1 / 125, raw) : Math.min(1 / 28, cap * 1.25); capSeen = 0; }
+    if (warm < 3) return; // skip the first seconds while everything loads
+    if (raw > Math.max(cap * 1.6, 0.024)) slowT += raw; else slowT = Math.max(0, slowT - raw * 0.5);
+    if (slowT < 2) return;
     slowT = 0;
-    if (quality > 0.62) { quality -= 0.12; resize(); }
-    else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+    if (quality > 0.7) { quality -= 0.1; resize(); } // shadows stay on: switching them off recompiles every material (a visible stall)
   };
   const wake = () => { if (visible && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
