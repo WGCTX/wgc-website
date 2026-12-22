@@ -1494,6 +1494,11 @@ function start(host) {
     const stopS = stops.map(([x, z, sec]) => { let best = 0, bd = 1e9; for (let s = 0; s <= R.L; s += 1) { const q = along(R, s, [0, 0]), d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = s; } } return [best, sec]; });
     const wrap = new THREE.Group(); wrap.add(obj); if (trailer) wrap.add(trailer);
     if (part) part.add(wrap, { keepShadow: true, mode: "rise" }); else scene.add(wrap);
+    { // start on the route, never at the middle of the site
+      const S = s0 % R.L, at = along(R, S, [0, 0]), to = along(R, S + 2, [0, 0]), from = along(R, S - back, [0, 0]);
+      obj.position.set(at[0], y, at[1]); obj.rotation.y = Math.atan2(to[0] - at[0], to[1] - at[1]);
+      if (trailer) { trailer.position.set(at[0], y, at[1]); trailer.rotation.y = Math.atan2(at[0] - from[0], at[1] - from[1]); }
+    }
     movers.push({ obj, trailer, R, v, mode, stopS, back, s: s0 % R.L, dir: 1, wait: 0, y, endWait, wrap, g: part ? part.g : null, h: null, th: null });
   };
   const P0 = [0, 0], P1 = [0, 0], P2 = [0, 0];
