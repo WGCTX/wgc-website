@@ -1,0 +1,2 @@
+# GitHub Pages: files kept off the public website. Folders starting with _ or . are never published.
+exclude: [README.md, INTAKE.md, vendor/addons, vendor/three.core.js, vendor/three.module.js, site3d.js]

@@ -219,7 +219,7 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 /* footer */
 .footer{background:#0e0f11;padding:72px 0 28px;border-top:1px solid var(--line)}
 .foot-grid{display:grid;grid-template-columns:1.4fr 1fr 1.2fr 1fr;gap:32px}
-.footer h4{font:600 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--orange);margin:0 0 14px}
+.footer h4,.foot-h{font:600 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--orange);margin:0 0 14px}
 .footer a{display:block;text-decoration:none;color:var(--muted);margin-bottom:8px;font-size:15px}
 .footer a:hover{color:var(--text)}
 .footer a.btn{display:inline-flex;color:#1a0c02;margin-top:8px}
@@ -285,7 +285,7 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .about-text p{color:#c9cdd1;font-size:17px;margin:0 0 16px}
 .about-mv{display:grid;gap:18px}
 .about-mv div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:10px;padding:20px 22px}
-.about-mv h4{font:700 20px var(--display);text-transform:uppercase;margin:0 0 6px;letter-spacing:.06em}
+.about-mv h3{font:700 20px var(--display);text-transform:uppercase;margin:0 0 6px;letter-spacing:.06em}
 .about-mv p{color:var(--muted);margin:0;font-size:15px}
 .values{list-style:none;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .values li{border:1px solid var(--line);border-radius:999px;padding:11px 16px;text-align:center;font-size:14px;font-weight:600;color:#d5d8db}
@@ -412,3 +412,17 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+
+/* links into the service, project and guide pages */
+.foot-h{margin-top:26px!important}.foot-grid nav>.foot-h:first-child{margin-top:0!important}
+.svc-links{margin-top:40px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline}
+.svc-links p{width:100%;margin:0;font-weight:600}
+.svc-links a{color:#a84a06;font-size:16px;padding:4px 0}
+.more-link{display:flex;flex-wrap:wrap;gap:10px 28px;margin:36px 0 0}
+.more-link a{color:#a84a06;font-weight:600;padding:4px 0}
+.done-alt a{color:var(--orange2)}
+.gallery picture{display:contents}
+/* still picture of the building: shows at once, and stays if the 3D cannot run */
+.poster img{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover}
+@media (max-width:640px){.poster img{height:60svh;min-height:360px;z-index:0}}
+.site3d.no-webgl{background:none}

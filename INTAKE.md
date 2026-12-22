@@ -49,7 +49,8 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
     "status": "lead"
   },
   "attachments": [{ "name": "kitchen.jpg", "size": 812345, "type": "image/jpeg" }],
-  "meta": { "page": "https://thewesterngeneral.com/", "referrer": null, "utm": {} }
+  "meta": { "page": "https://thewesterngeneral.com/", "referrer": null, "utm": {},
+    "firstTouch": { "landing": "/services/home-additions/", "referrer": "https://www.google.com/", "utm": {} } }
 }
 ```
 
@@ -67,3 +68,12 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
 
 Values: `jobType` residential · commercial · historic · civil · structural · fabrication. `propertyType` residential · commercial · multifamily · hospitality · industrial · religious · historic. `address.state` TX · NM.
 `timeline` emergency · asap · 1-3mo · 3-6mo · planning. `budgetRange` under-25k · 25-100k · 100-500k · 500k-plus · unsure.
+
+`meta.firstTouch` is the first page of the visit and where the visitor came from. Store it with the lead: a Google or Bing
+referrer with no `utm` values is an organic search lead, which is how won jobs get tied back to search.
+
+## What the server has to check (never trust the browser)
+- Re-validate every field: required values, lengths, ZIP, email, and only the listed `jobType` / `timeline` / `budgetRange` values.
+- Files: allow only PDF, JPG, PNG, WEBP, HEIC, DWG, DXF. Check the real file signature, not the name. Limit size and count.
+  Store under a random name outside any public folder and never serve them without a login.
+- Spam: rate-limit by IP, drop anything that fills `company_website`, and refuse other origins.

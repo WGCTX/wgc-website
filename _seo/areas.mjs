@@ -1,0 +1,80 @@
+// Service-area pages. One page per market that is really different, not one per city name.
+// status "live" publishes; "draft" is never built. needsLicense "NM" also requires SITE.nmLicense.
+export const AREAS = [
+{
+  slug: "el-paso-tx", status: "live", name: "El Paso, TX", place: ["El Paso"],
+  kw: "construction company el paso tx",
+  title: "Construction Company in El Paso, TX: Local Conditions",
+  desc: "How WGC builds in El Paso, TX: city permits, historic districts, desert soils, summer storms and hard sun, and what each one means for your project.",
+  h1: "Building in El Paso, Texas",
+  intro: "El Paso is our home base. This is what the city's ground, weather, building stock and permit process mean for a construction project here.",
+  sections: [
+    ["The ground changes block by block", "Near the river, soils can be soft and silty. On the mesas and mountain slopes you meet sand, gravel, rock and caliche, a cemented layer that can stop a small excavator. Two lots a mile apart can have very different excavation costs, so we look before we price."],
+    ["Sun, wind and short violent storms", "Most of the year's rain falls in summer thunderstorms, often all at once. Flat roofs, scuppers, ponding areas and door thresholds have to handle that hour, not the yearly average. Sun and spring wind do the rest of the damage, which is why sealants, coatings and roof edges matter so much here."],
+    ["Older neighborhoods with their own rules", "El Paso has several locally designated historic districts, among them Sunset Heights, Magoffin and Manhattan Heights. Exterior work there is generally reviewed by the city before a permit is issued. Adobe, brick and rock walls in these areas also need compatible repair methods."],
+    ["Permits and inspections", "The city's Planning & Inspections department handles plan review, permits and inspections, with an online portal for applications and status. The city has published its code set based on the 2021 International Codes. We confirm the current requirements for each address when we scope the job."],
+  ],
+  services: ["commercial-construction", "commercial-remodeling", "home-additions", "residential-remodeling", "concrete-foundations", "roofing", "excavation-site-work", "custom-cabinetry"],
+  projects: ["residential-addition-el-paso", "residential-expansion-el-paso", "parish-metal-roofing"],
+  faq: [
+    ["Is a general contractor licensed by the state in Texas?", "No. Texas has no statewide general contractor license. Electrical, plumbing and air-conditioning contractors are licensed by the state, and cities can require general contractors to register. Ask any contractor what applies to your job and for proof of insurance."],
+    ["What part of El Paso do you cover?", "All of it, from the Upper Valley and Westside to Northeast, Central, East and Lower Valley, plus nearby communities in El Paso County."],
+  ],
+  sources: [["City of El Paso Planning & Inspections", "https://www.elpasotexas.gov/planning-and-inspections"]],
+},
+{
+  slug: "el-paso-county-tx", status: "live", name: "El Paso County, TX", place: ["Anthony, TX", "Canutillo", "Horizon City", "Socorro"],
+  kw: "general contractor horizon city socorro canutillo anthony tx",
+  title: "Contractor for Horizon City, Socorro, Canutillo, Anthony",
+  desc: "General contractor for Horizon City, Socorro, Canutillo and Anthony, TX. Who issues permits in each community, site conditions and utility questions.",
+  h1: "Horizon City, Socorro, Canutillo and Anthony, Texas",
+  intro: "Outside the El Paso city limits, the first question is who has jurisdiction. The answer changes the permit, the inspections and the utility connection.",
+  sections: [
+    ["Horizon City", "An incorporated town on the east side with its own planning and building process. Much of the area is newer development on open desert, so projects often involve pads, drainage, ponding and additions to recent homes with tight setbacks."],
+    ["Socorro", "An incorporated city in the Lower Valley with deep history, including the Socorro Mission and adobe buildings along the Mission Trail. Valley soils and irrigation ditches affect excavation and drainage, and work near historic properties needs an early conversation with the city."],
+    ["Canutillo", "An unincorporated community in the Upper Valley between El Paso and Anthony, so El Paso County rules generally apply instead of city ones. River-valley soils, agricultural lots and septic or utility questions come up often."],
+    ["Anthony, Texas", "The town sits on the state line. Anthony, Texas and Anthony, New Mexico are separate municipalities in different states, with different codes, licensing and inspectors. This page covers the Texas side."],
+    ["Water, sewer and septic", "Not every lot outside the city has public sewer. Before designing an addition or a commercial building, confirm which utility serves the property and whether an on-site septic system limits where you can build."],
+  ],
+  services: ["home-additions", "excavation-site-work", "underground-utilities", "concrete-foundations", "commercial-construction", "roofing"],
+  projects: ["residential-expansion-el-paso", "sanitary-sewer-west-texas"],
+  faq: [
+    ["Do I need a permit outside the El Paso city limits?", "Usually some form of approval applies, but the office is different. Horizon City, Socorro and Anthony have their own processes, and unincorporated areas deal with El Paso County. We confirm jurisdiction from the property address."],
+    ["Can a home with a septic system add a bedroom?", "It may need the septic system reviewed first, because system size is tied to the house. Check before drawing plans, since the drain field also limits where an addition can go."],
+  ],
+  sources: [["El Paso County", "https://www.epcountytx.gov/"]],
+},
+{
+  slug: "alpine-marfa-fort-davis-tx", status: "live", name: "Alpine, Marfa and Fort Davis, TX", place: ["Alpine", "Marfa", "Fort Davis"],
+  kw: "general contractor alpine tx",
+  title: "General Contractor for Alpine, Marfa & Fort Davis, TX",
+  desc: "General contractor for Alpine, Marfa and Fort Davis, TX. Historic buildings, hotels, adobe, remote logistics and dark-sky lighting planned from day one.",
+  h1: "General contractor for Alpine, Marfa and Fort Davis",
+  intro: "The Big Bend region has great old buildings and very few contractors nearby. WGC has worked on a historic hotel renovation in Alpine and plans jobs here around distance, weather and preservation.",
+  sections: [
+    ["Distance is a line item", "This area is roughly 200 miles from El Paso. We plan full truckloads, on-site storage, crew lodging and concrete supply before starting, and show those costs openly instead of hiding them. A forgotten part here can cost a day."],
+    ["Alpine", "The seat of Brewster County and home to Sul Ross State University, with a downtown of early twentieth-century commercial buildings and hotels. Common needs are building systems, roofs, structural repair and guest-room renovation. Our hotel project experience is here."],
+    ["Marfa", "Adobe, stucco and former industrial buildings adapted for art, lodging and homes. Adobe needs breathable plasters, a dry base and careful openings. Cement stucco over damp adobe traps water and destroys the wall behind it."],
+    ["Fort Davis", "A nearly mile-high town, close to McDonald Observatory and a national historic site. Stone, adobe and timber buildings are common. Winter nights freeze, so exposed plumbing, masonry and concrete curing need protection."],
+    ["Dark skies", "The region is known for protected night skies, and outdoor lighting is regulated near the observatory. Shielded, downward, warm-colored fixtures should be in the design from the beginning. Replacing them after inspection costs twice."],
+  ],
+  services: ["historic-restoration", "hotel-renovation", "commercial-remodeling", "underground-utilities", "structural-construction", "roofing"],
+  projects: ["historic-hotel-alpine", "sanitary-sewer-west-texas"],
+  faq: [
+    ["Do you take small jobs this far from El Paso?", "Travel makes very small jobs poor value for you. Projects that keep a crew busy for a week or more, or several smaller scopes grouped together, make better sense."],
+    ["Can you work with my architect in Marfa or Alpine?", "Yes. Early contractor input helps most on remote jobs, because details can be adjusted to materials and trades that can really get there."],
+    ["Do historic buildings here qualify for tax credits?", "Some do. It depends on the building's designation or eligibility, its use and the work planned. Start with the Texas Historical Commission before construction."],
+  ],
+  sources: [["Texas Historical Commission: historic preservation tax credits", "https://thc.texas.gov/preserve/grants-tax-credits-and-funding/historic-preservation-tax-credits"], ["McDonald Observatory dark skies", "https://mcdonaldobservatory.org/darkskies"]],
+},
+{
+  // DRAFT. Do not publish until the owner confirms a New Mexico CID license (site.mjs → nmLicense).
+  slug: "southern-new-mexico", status: "draft", needsLicense: "NM", name: "Southern New Mexico", place: ["Las Cruces", "Santa Teresa", "Anthony, NM"],
+  kw: "general contractor las cruces nm",
+  title: "General Contractor for Las Cruces & Santa Teresa, NM",
+  desc: "Draft: general contractor for Las Cruces, Santa Teresa and Anthony, New Mexico.",
+  h1: "Las Cruces, Santa Teresa and Anthony, New Mexico",
+  intro: "Draft: write with the owner once the New Mexico license classification is known.",
+  sections: [], services: [], projects: [], faq: [], sources: [],
+},
+];

@@ -3,7 +3,6 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const CFG = window.WGC_CONFIG || {};
-  $("#year").textContent = new Date().getFullYear();
 
   /* ---------- nav ---------- */
   const nav = $(".nav");
@@ -83,6 +82,11 @@
     clearTimeout(timer);
     timer = setTimeout(advance, stage >= steps.length - 1 ? HOLD_MS : NEXT_MS);
   });
+  // the 3D is big, so it loads after the page itself is up and the browser is idle
+  const host = $("#site3d");
+  const load3d = () => { const s = document.createElement("script"); s.type = "module"; s.src = host.dataset.src; s.onerror = () => host.classList.add("no-webgl"); document.body.append(s); };
+  const soon = () => (window.requestIdleCallback ? requestIdleCallback(load3d, { timeout: 1500 }) : setTimeout(load3d, 300));
+  if (document.readyState === "complete") soon(); else addEventListener("load", soon);
   steps.forEach((s) => s.addEventListener("click", () => { userTouched = true; clearTimeout(timer); setStage(+s.dataset.step); }));
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) setStage(steps.length - 1);
   else { setStage(0); play(); }
@@ -213,6 +217,8 @@
     ].filter(Boolean).join(" ");
     const ref = "WEB-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
     const q = new URLSearchParams(location.search);
+    let firstTouch = null;
+    try { firstTouch = JSON.parse(sessionStorage.wgcLand); } catch {}
     return {
       schema: "buildone.intake/v1",
       requestId: ref,
@@ -238,7 +244,7 @@
         status: "lead",
       },
       attachments: files.map((f) => ({ name: f.name, size: f.size, type: f.type || "application/octet-stream" })),
-      meta: { page: location.href.split("#")[0], referrer: document.referrer || null, utm: Object.fromEntries([...q].filter(([k]) => k.startsWith("utm_"))) },
+      meta: { page: location.href.split("#")[0], referrer: document.referrer || null, utm: Object.fromEntries([...q].filter(([k]) => k.startsWith("utm_"))), firstTouch },
     };
   };
 
@@ -303,7 +309,11 @@
       return;
     }
     $("#done-ref").textContent = r.requestId;
+    window.wgcTrack?.(sentByEmail ? "request_email_opened" : "request_submitted", { service: r.project.jobType, budget: r.project.budgetRange, timeline: r.project.timeline });
     if (sentByEmail) {
+      $("#done-title").textContent = "One last step: press Send in your email.";
+      $("#done-wa").href = "https://wa.me/19154945074?text=" + encodeURIComponent(toEmailBody(r));
+      $("#done-alt").hidden = false;
       $("#done-msg").textContent = files.length
         ? "Your email app opened with everything filled in. Press Send there, and attach your photos/plans to that email."
         : "Your email app opened with everything filled in. Press Send there and we'll reach out to set up a site visit.";
@@ -314,5 +324,8 @@
     form.classList.add("sent");
   };
 
+  // links from the service pages arrive as /?service=historic#start with that service picked
+  const want = new URLSearchParams(location.search).get("service");
+  if (SCOPE[want]) form.jobType.value = want;
   renderScope(); showSize();
 })();

@@ -12,4 +12,5 @@ window.WGC_CONFIG = {
   intakeUrl: "",
   fallbackEmail: "westerncontractingtx@gmail.com",
   site: "thewesterngeneral.com",
+  ga4: "", // Google Analytics 4 measurement ID ("G-..."). Empty = no tracking at all.
 };

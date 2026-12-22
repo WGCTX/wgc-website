@@ -1,0 +1,7 @@
+#!/bin/sh
+# Rebuild and check the site before anything is published. A failed check stops the push.
+node _seo/build.mjs || exit 1
+if [ -n "$(git status --porcelain)" ]; then
+  echo "The site changed when it was rebuilt, or there is unsaved work. Commit it, then push again."; git status --short | head; exit 1
+fi
+node _seo/check.mjs

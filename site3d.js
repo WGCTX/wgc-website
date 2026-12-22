@@ -63,7 +63,7 @@ function start(host) {
     scene.environment = pm.fromScene(env, 0.035).texture;
     scene.environmentIntensity = 0.75;
     pm.dispose();
-    new HDRLoader().load("assets/pbr/sky_1k.hdr", (t) => { // photographed clear sky (CC0, Poly Haven)
+    new HDRLoader().load(small || iOS ? "assets/pbr/sky_512.hdr" : "assets/pbr/sky_1k.hdr", (t) => { // photographed clear sky (CC0, Poly Haven)
       t.mapping = THREE.EquirectangularReflectionMapping;
       const g = new THREE.PMREMGenerator(renderer);
       const old = scene.environment;
@@ -235,7 +235,7 @@ function start(host) {
     for (const name in SETS) {
       if (SETS[name].hq === hq) continue;
       SETS[name].hq = hq;
-      for (const k of ["diff", "nor", "arm"]) texLoader.load(`assets/pbr/${name}_${k === "nor" ? "nor_gl" : k}${hq ? "" : "_s"}.jpg`, (t) => {
+      for (const k of ["diff", "nor", "arm"]) texLoader.load(`assets/pbr/${name}_${k === "nor" ? "nor_gl" : k}${hq ? "" : "_s"}.webp`, (t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
         t.colorSpace = k === "diff" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         const old = SETS[name][k].value; SETS[name][k].value = t;

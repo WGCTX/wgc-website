@@ -1,0 +1,14 @@
+name: SEO check
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "0 14 * * 1" }] # every Monday: outside links and the live site
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node _seo/check.mjs
+      - if: github.event_name == 'schedule'
+        run: node _seo/check.mjs --links && node _seo/check.mjs --live
