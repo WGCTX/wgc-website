@@ -300,7 +300,14 @@ const fill = (name, html) => {
 };
 const homeFaq = [...home.matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p>/g)].map((m) => [m[1], m[2]].map((x) => x.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim()));
 fill("head", `<link rel="preload" as="image" type="image/avif" href="/assets/img/hero-wide.avif" media="(min-width:641px)">\n<link rel="preload" as="image" type="image/avif" href="/assets/img/hero-tall.avif" media="(max-width:640px)">\n` + head({ ...HOME, title: HOME.title, graph: [org, website, { "@type": "WebPage", "@id": SITE.url + "/#webpage", url: SITE.url + "/", name: HOME.title, description: HOME.desc, inLanguage: "en-US", isPartOf: { "@id": SITE.url + "/#website" }, about: { "@id": ORG } }, faqLd(homeFaq)] }) + "\n" + fonts);
-fill("services", `<nav class="svc-links" aria-label="Service details"><p>Read how we do each one:</p>${SERVICES.map((s) => link(`/services/${s.slug}/`, esc(s.name))).join("")}</nav>`);
+// home page: one overview that changes with the trade picked. Every trade is in the page, so it also reads fine without scripts.
+const byGroup = [...new Set(SERVICES.map((s) => s.group))].map((g) => [g, SERVICES.filter((s) => s.group === g)]);
+const first = SERVICES[0].slug;
+fill("services", `<div class="trades" id="trades">
+<div class="trades-head"><h3>Overview by trade</h3><p>Pick a trade to see what it covers and how we run it.</p></div>
+<div class="trade-tabs" role="tablist" aria-label="Trades">${byGroup.map(([g, list]) => `<span class="trade-group" role="presentation">${esc(g)}</span>${list.map((s) => `<button type="button" role="tab" id="tab-${s.slug}" aria-controls="trade-${s.slug}" aria-selected="${s.slug === first}"${s.slug === first ? "" : ' tabindex="-1"'}>${esc(s.name)}</button>`).join("")}`).join("")}</div>
+<div class="trade-panels">${SERVICES.map((s) => `<div class="trade-panel${s.slug === first ? " on" : ""}" role="tabpanel" id="trade-${s.slug}" aria-labelledby="tab-${s.slug}"><p class="trade-kind">${esc(s.group)}</p><h4>${esc(s.name)}</h4><p class="trade-intro">${inline(s.intro)}</p><div class="trade-cols"><div><h5>What it covers</h5><ul>${s.scope.slice(0, 6).map((t) => `<li>${inline(t)}</li>`).join("")}</ul></div><div><h5>How it runs</h5><ol>${s.method.map(([t]) => `<li>${esc(t)}</li>`).join("")}</ol></div></div><p class="trade-go"><button class="btn btn-primary" type="button" data-type="${s.form}">Request a proposal</button>${link(`/services/${s.slug}/`, `Read the full page<span class="vh"> on ${esc(s.name.toLowerCase())}</span> →`)}</p></div>`).join("")}</div>
+</div>`);
 fill("projects", `<p class="more-link">${link("/projects/", "See all project experience →")}${link("/service-areas/", "Where we work →")}${link("/guides/", "Construction guides →")}</p>`);
 fill("footer", footer());
 home = home.replace(/((?:src|href|data-src)="\/?)((?:styles|pages)\.css|(?:app|config|track|site3d\.min)\.js)\?v=\w+/g, (_, a, f) => `${a}${f}?v=${ver(f)}`);

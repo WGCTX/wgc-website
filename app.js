@@ -191,8 +191,32 @@
     if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#next").click(); }
   });
 
+  // overview by trade: picking a trade swaps the overview
+  const trades = $("#trades");
+  if (trades) {
+    const tabs = $$("[role=tab]", trades), list = $(".trade-tabs", trades);
+    const pick = (t, focus) => {
+      for (const x of tabs) {
+        const on = x === t;
+        x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute("aria-controls")).classList.toggle("on", on);
+      }
+      if (focus) t.focus({ preventScroll: true });
+      list.scrollTo({ left: t.offsetLeft - (list.clientWidth - t.offsetWidth) / 2, behavior: "smooth" }); // phones: keep the picked trade in view
+    };
+    trades.classList.add("live");
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => pick(t));
+      t.addEventListener("keydown", (e) => {
+        const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (n === undefined) return;
+        e.preventDefault(); pick(tabs[(n + tabs.length) % tabs.length], true);
+      });
+    });
+  }
+
   // service cards jump into the wizard pre-filled
-  $$(".svc").forEach((b) => b.addEventListener("click", () => {
+  $$(".svc, .trade-go [data-type]").forEach((b) => b.addEventListener("click", () => {
     const r = $(`input[name=jobType][value=${b.dataset.type}]`, form);
     r.checked = true; renderScope();
     $("#start").scrollIntoView({ behavior: "smooth" });
