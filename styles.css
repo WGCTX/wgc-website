@@ -469,3 +469,118 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .poster img{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover}
 @media (max-width:640px){.poster img{height:60svh;min-height:360px;z-index:0}}
 .site3d.no-webgl{background:none}
+
+/* ---------- scenes: one animation per kind of information (scenes.js adds .fx; without it the plain layout stays) ---------- */
+.fx .section{overflow:clip}
+.ln{fill:none;stroke-dasharray:1;stroke-linecap:round;stroke-linejoin:round}
+
+/* 1. divisions: held still, each one draws itself */
+.fx .art{display:none}
+@media (min-height:560px){
+  .fx .pin{position:relative;height:330vh}
+  .fx .hold{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center}
+  .fx .pin .divisions{display:block;position:relative;flex:1}
+  .fx .pin .div-card{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:40px;align-items:center;background:none;border:0;border-radius:0;padding:80px 0 40px;overflow:visible;transform:none;visibility:hidden;opacity:0;transition:opacity .35s var(--ease),visibility 0s .35s}
+  .fx .pin .div-card.now{visibility:visible;opacity:1;transition:opacity .45s .1s var(--ease),visibility 0s}
+  .fx .pin .div-card::before{display:none}
+  .fx .div-text{position:relative;transform:translateY(26px);transition:transform .7s var(--ease)}
+  .fx .now .div-text{transform:none}
+  .fx .past .div-text{transform:translateY(-26px)}
+  .fx .pin .div-text>svg{display:none}
+  .fx .pin .div-num{position:static;display:block;font-size:26px;color:var(--orange);margin-bottom:10px}
+  .fx .pin .div-card h3{font-size:clamp(48px,6.4vw,92px)}
+  .fx .pin .div-card p{font-size:19px;max-width:32ch;color:#c4c9ce;margin-top:18px}
+  .fx .pin .art{display:block;width:100%;height:auto;max-height:70vh;margin:0;overflow:visible;stroke:var(--steel);stroke-width:3}
+  .art .ln{stroke-dashoffset:calc(1 - clamp(0,(var(--d,0)*1.45 - var(--i,0)*.17)*2.6,1))}
+  .art .ln.on{stroke-dasharray:none;stroke-dashoffset:0}
+  .art .thin{stroke-width:1.6;opacity:.75}.art .hot{stroke:var(--orange)}.art .fat{stroke-width:8}
+  .art .hoist{transform:translateY(calc((1 - clamp(0,(var(--d,0) - .35)*1.7,1))*-210px + 40px));opacity:clamp(0,(var(--d,0) - .3)*9,1)}
+  .art .pipe{transform:translateX(calc((1 - clamp(0,(var(--d,0) - .3)*1.9,1))*-330px));opacity:clamp(0,(var(--d,0) - .28)*9,1)}
+  .art .dig{transform-box:view-box;transform-origin:130px 108px;transform:rotate(calc(clamp(0,(var(--d,0) - .55)*2.3,1)*-9deg))}
+  .art .gantry{transform:translateX(calc(clamp(0,(var(--d,0) - .2)*1.35,1)*360px))}
+  .fx .marks{display:flex;gap:10px;padding:0 0 34px}
+  .fx .mark{flex:1;height:3px;background:var(--line);position:relative}
+  .fx .mark::after{content:"";position:absolute;inset:0;background:var(--orange);transform:scaleX(var(--f,0));transform-origin:left}
+
+  /* 6. projects: held still, the work goes by sideways */
+  .fx .pin.pan{height:calc(100vh + var(--run,0px)*1.05)}
+  .fx .pan .sec-head{margin:64px 0 26px}
+  .fx .reel{display:flex;gap:18px;width:100vw;margin-left:calc(50% - 50vw);padding:0 max(24px,calc(50vw - 576px));transform:translate3d(var(--x,0),0,0);will-change:transform}
+  .fx .reel .gallery,.fx .reel .projects{display:flex;gap:18px;margin:0;flex:none}
+  .fx .reel>*>*{height:min(54vh,470px);flex:none}
+  .fx .reel figure{width:min(520px,78vw)}
+  .fx .reel .g-big{width:min(760px,84vw)}
+  .fx .reel .proj{width:min(340px,76vw);display:flex;flex-direction:column;justify-content:flex-end;padding:30px 28px}
+  .fx .reel .proj h3{font-size:clamp(30px,3vw,38px)}
+  .fx .reel .proj .tag{margin-bottom:auto;letter-spacing:.06em;font-size:13px;text-transform:none;color:#a84a06}
+  .fx .reel .proj .loc{font-size:15px;margin:8px 0 6px}
+}
+
+/* 2. services: sheets dealt from a stack */
+.fx .svc.moving{transition:none;transform-origin:50% 0;box-shadow:0 24px 48px -24px rgba(27,29,32,.45)}
+@media (min-width:641px){.fx .svc.moving{transform-origin:50% 50%}}
+/* trades: the new sheet rolls out over the old one */
+.fx .trades.live .trade-panel.on{animation:unroll .55s var(--ease)}
+@keyframes unroll{from{clip-path:inset(0 100% 0 0 round 14px)}to{clip-path:inset(0 0 0 0 round 14px)}}
+
+/* 3. what sets us apart: blocks lowered into the wall */
+.fx .why-card{visibility:hidden}
+.fx .why-card.play{visibility:visible;animation:lower .75s var(--wait,0ms) cubic-bezier(.3,.9,.35,1) backwards}
+@keyframes lower{from{transform:translateY(-190px);opacity:0}35%{opacity:1}to{transform:none;opacity:1}}
+
+/* 4. project management: a schedule that fills in */
+.fx .pm.gantt{grid-template-columns:1fr;position:relative}
+.fx .gantt>div{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:4px 36px;align-items:center;padding:13px 0}
+.fx .gantt b{margin:0;transition:color .3s}
+.fx .gantt b::before{background:#c9cbc8;transition:background .3s}
+.fx .gantt .on b::before{background:var(--orange)}
+.fx .gantt span{grid-column:1}
+.fx .gantt .track{grid-column:2;grid-row:1/3;padding:0;border:0;height:26px;background:#e9e9e6;position:relative}
+.fx .gantt .bar{position:absolute;inset:0 auto 0 calc(var(--a)*100%);width:calc(var(--w)*100%);background:var(--ink);transform:scaleX(var(--k,0));transform-origin:left}
+.fx .gantt .on:not(.done) .bar{background:var(--orange)}
+.fx .pm.gantt::after{content:"";position:absolute;top:0;bottom:0;left:calc(436px + (100% - 436px)*var(--p,0));width:2px;background:var(--orange)}
+
+/* 5. industries: drawn line by line */
+.fx .ind svg path{stroke-dasharray:1;stroke-dashoffset:1}
+.fx .ind.play svg path{animation:sketch 1.5s var(--wait,0ms) ease-in-out forwards}
+@keyframes sketch{to{stroke-dashoffset:0}}
+.fx .ind b{display:block;opacity:0}
+.fx .ind.play b{animation:fade .5s calc(var(--wait,0ms) + .9s) forwards}
+.fx .ind{border-color:transparent}
+.fx .ind.play{border-color:var(--line);transition:border-color .8s calc(var(--wait,0ms) + .5s),transform .3s var(--ease)}
+.fx .ind.play:hover{border-color:var(--orange);transition-delay:0s}
+
+/* 7. about: words light up, values are stamped */
+.fx .about-text p{font-size:clamp(18px,1.7vw,21px);line-height:1.6}
+.fx .w{color:#5b6168;transition:color .35s}
+.fx .w.lit{color:#eceeef}
+.fx .about-mv>div,.fx .values li{opacity:0}
+.fx .about-mv>.play{animation:from-right .7s var(--wait,0ms) var(--ease) forwards}
+@keyframes from-right{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
+.fx .values .play{animation:stamp .45s var(--wait,0ms) var(--ease) forwards}
+@keyframes stamp{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:none}}
+
+/* 8. the form opens like a shop door; the cards meet in the middle; questions rule themselves in */
+.fx #wizard:not(.play){visibility:hidden}
+.fx #wizard.play{animation:door .95s cubic-bezier(.6,0,.2,1)}
+@keyframes door{from{clip-path:inset(100% 0 0 0 round 22px)}to{clip-path:inset(0 0 0 0 round 22px)}}
+.fx .join-card{opacity:0}
+.fx .join-card.play{animation:from-left .8s var(--ease) forwards}
+.fx .join-card.play:last-child{animation-name:from-right}
+@keyframes from-left{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
+.fx .faq details{border-color:transparent;position:relative;opacity:0}
+.fx .faq details::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--line);transform:scaleX(0);transform-origin:left}
+.fx .faq .play{animation:fade .5s var(--wait,0ms) forwards}
+.fx .faq .play::before{animation:rule .9s var(--wait,0ms) var(--ease) forwards}
+@keyframes rule{to{transform:none}}
+
+@media (max-width:900px){
+  .fx .pin .div-card{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:28px;padding:70px 0 20px}
+  .fx .pin .art{order:-1;max-height:42vh}
+  .fx .pin .div-card p{font-size:17px}
+  .fx .marks{padding-bottom:96px} /* clear of the call bar */
+  .fx .pan .sec-head{margin:20px 0 20px}
+  .fx .gantt>div{grid-template-columns:minmax(0,1fr);padding:14px 0}
+  .fx .gantt .track{grid-column:1;grid-row:auto;height:12px;margin-top:8px}
+  .fx .pm.gantt::after{display:none}
+}

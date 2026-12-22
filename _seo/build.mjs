@@ -310,7 +310,7 @@ fill("services", `<div class="trades" id="trades">
 </div>`);
 fill("projects", `<p class="more-link">${link("/projects/", "See all project experience →")}${link("/service-areas/", "Where we work →")}${link("/guides/", "Construction guides →")}</p>`);
 fill("footer", footer());
-home = home.replace(/((?:src|href|data-src)="\/?)((?:styles|pages)\.css|(?:app|config|track|site3d\.min)\.js)\?v=\w+/g, (_, a, f) => `${a}${f}?v=${ver(f)}`);
+home = home.replace(/((?:src|href|data-src)="\/?)((?:styles|pages)\.css|(?:app|scenes|config|track|site3d\.min)\.js)\?v=\w+/g, (_, a, f) => `${a}${f}?v=${ver(f)}`);
 writeFileSync(P("index.html"), home);
 pages.unshift({ ...HOME, lastmod: stamp("/", home.replace(/\?v=\w+/g, "").replace(/<!--seo:footer-->[\s\S]*?<!--\/seo:footer-->/, "")) });
 
