@@ -86,17 +86,17 @@
     return () => { // the camera for this exact scroll position
       const i = Math.min(n - 1, Math.floor(at)), f = at - i, A = views[i], B = views[Math.min(n - 1, i + 1)], last = i === n - 1, k = last ? 0 : soft(clamp((f - TURN) / (1 - TURN)));
       const now = f > SWAP ? B : A, sway = (A.sway || 0) * (last ? f : (Math.min(f, TURN) / TURN) * (1 - k)); // never quite still
-      return { stage: now.stage, cut: now.cut, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
+      return { stage: now.stage, cut: now.cut, shop: now.shop, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
         az: mix(A.az, B.az, k) + sway, mood: mix(A.mood || 0, B.mood || 0, soft(clamp((f - SWAP + 0.05) / 0.1))), mid: true, live: true };
     };
   };
 
-  // three divisions: one continuous turn around the site, from daylight on the trench, to steel at night, to the finished rooms
+  // three divisions: one continuous turn around the site, from daylight on the trench, to steel at night, to the fabrication shop next door
   const divs = $(".divisions");
   if (divs) look("#divisions", chapters(divs, [
     { stage: 0, t: [-34, 3, 72], r: 0.4, az: 0.3, pol: 1.16, sway: 0.25 },
     { stage: 2, t: [0, 13, 0], r: 0.66, az: 1.85, pol: 1.3, sway: 0.2, mood: 1 },
-    { stage: 6, t: [2, 14, 0], r: 0.5, az: 2.6, pol: 0.8, sway: 0.4, cut: true },
+    { stage: 6, t: [0, 5.5, 0], r: 0.5, az: 2.2, pol: 0.94, sway: 0.4, shop: true },
   ]));
 
   // the service sheets swing in, each on its own arc

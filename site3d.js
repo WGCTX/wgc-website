@@ -85,7 +85,7 @@ function start(host) {
       let best = 0, bi = 0;
       for (let j = 0; j < h / 2; j++) for (let i = 0; i < w; i += 2) { const k = (j * w + i) * 4, l = val(k) + val(k + 1) + val(k + 2); if (l > best) { best = l; bi = j * w + i; } }
       const az = ((bi % w) + 0.5) / w * Math.PI * 2 - Math.PI, el = Math.max(0.5, (0.5 - (Math.floor(bi / w) + 0.5) / h) * Math.PI);
-      sun.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(320);
+      sun.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(320); sun.position.x += sun.target.position.x;
       const hz = Math.floor(h * 0.47), c = new THREE.Color(); let n = 0, cr = 0, cg = 0, cb = 0;
       for (let i = 0; i < w; i += 8) { const k = (hz * w + i) * 4; cr += val(k); cg += val(k + 1); cb += val(k + 2); n++; }
       c.setRGB(cr / n, cg / n, cb / n, THREE.LinearSRGBColorSpace); const m = Math.max(c.r, c.g, c.b); c.multiplyScalar(0.78 / m);
@@ -397,7 +397,7 @@ function start(host) {
      at     start time in the step (default: after the previous activity), par = start with the previous one
      until  the step it leaves at; crane = waits for the crane to set it; label = the live "now" line */
   const part = (stage, o = {}) => {
-    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false } = o;
+    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false, shop = false } = o;
     const g = new THREE.Group();
     const batches = new Map(), objs = [];
     const P = {
@@ -438,7 +438,7 @@ function start(host) {
           if (!par && typeof at !== "number") { cursor[stage] = st + last + P.dur * 0.55; lastStart[stage] = st; }
           stageEnd[stage] = Math.max(stageEnd[stage], st + span);
         } else craneEnd[stage] = Math.max(craneEnd[stage], span);
-        parts.push({ g, stage, until, crane, cut, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
+        parts.push({ g, stage, until, crane, cut, shop, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
         g.visible = false;
         scene.add(g);
         return g;
@@ -1374,7 +1374,7 @@ function start(host) {
       }
       const c = mesh(BLOBS[0], leaf[1], x, 11.2 * s, z); c.scale.setScalar(2.6 * s); p.add(c);
     });
-    [[-70, 110], [-35, 110], [0, 110], [35, 110], [70, 110], [0, 51], [0, 93], [-58, 36], [58, 36], [-120, 10], [120, -10]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.05 : 0.9));
+    [[-70, 110], [-35, 110], [0, 110], [35, 110], [70, 110], [0, 51], [0, 93], [-58, 36], [58, 36], [-120, 10], [112, 46]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.05 : 0.9));
     const CONE = new THREE.ConeGeometry(0.5, 1, 5), ROCK = new THREE.DodecahedronGeometry(1, 0);
     const agave = M(0x6f8f86, { roughness: 0.7 }), rock = M(0x8a7f72, { roughness: 1 });
     for (let x = -X + 4; x < X + 4; x += 5.5) {
@@ -1613,6 +1613,154 @@ function start(host) {
     p.done();
   }
 
+  /* ---------- the fabrication shop beside the building ----------
+     Shown only when the page talks about manufacturing (view.shop), roof off, seen from the north-east:
+     machining along the west wall, routing and plasma cutting in front, cabinetry in the middle,
+     steel storage, press brake and welding along the south wall, a bridge crane over all of it. */
+  let shopOn = false, shopTick = null;
+  const SX = 140; // shop centre, east of the service drive
+  {
+    const p = part(6, { at: 0, from: "rise", dur: 0.55, shop: true });
+    const x = (v) => SX + v, HX = 36, HZ = 22, WH = 15;
+    const wall = M(0x59636d, { metalness: 0.45, roughness: 0.5 }), rib = M(0x6c7782, { metalness: 0.5, roughness: 0.45 });
+    const body = M(0xe4e7ea, { metalness: 0.2, roughness: 0.4 }), dark = M(0x2a2f35, { metalness: 0.5, roughness: 0.45 }), ply = M(0xd8b182, { roughness: 0.75 }), oak = M(0xa8703f, { roughness: 0.6 });
+    const epoxy = M(0x9aa0a5, { roughness: 0.35, metalness: 0.05 }), curtain = M(0xf47b20, { transparent: true, opacity: 0.45, side: THREE.DoubleSide, roughness: 0.3 });
+    // floor, drive apron, walls (low on the camera's side), frame
+    p.b(mat.concrete).box(HX * 2 + 2, 0.6, HZ * 2 + 2, SX, -0.35, 0);
+    p.b(epoxy).box(HX * 2 - 1, 0.06, HZ * 2 - 1, SX, 0, 0);
+    p.b(mat.asphalt).box(14, 0.16, 22, x(-43), -0.45, 0).box(20, 0.16, 40, x(47), -0.45, -2);
+    p.b(wall).box(0.5, WH, HZ * 2 + 0.5, x(-HX), WH / 2, 0).box(HX * 2 + 0.5, WH, 0.5, SX, WH / 2, HZ);
+    p.b(wall).box(0.5, 2.6, 14, x(HX), 1.3, 15).box(0.5, 2.6, 14, x(HX), 1.3, -15).box(HX * 2 + 0.5, 2.6, 0.5, SX, 1.3, -HZ);
+    for (let v = -HZ + 1.5; v < HZ; v += 2.2) p.b(rib).box(0.3, WH, 0.35, x(-HX + 0.35), WH / 2, v);
+    for (let v = -HX + 1.5; v < HX; v += 2.2) p.b(rib).box(0.35, WH, 0.3, x(v), WH / 2, HZ - 0.35);
+    p.b(dark).box(0.7, 0.5, HZ * 2 + 1, x(-HX), WH + 0.2, 0).box(HX * 2 + 1, 0.5, 0.7, SX, WH + 0.2, HZ).box(HX * 2 + 1, 0.25, 0.8, SX, 2.7, -HZ);
+    for (const v of [-35, -17.5, 0, 17.5, 35]) for (const z of [-21.3, 21.3]) p.b(mat.steelDark).box(0.7, 16.2, 0.9, x(v), 8.1, z).box(1.5, 0.15, 1.7, x(v), 0.1, z);
+    p.b(mat.yellow).box(HX * 2, 0.7, 0.45, SX, 16.4, -21.3).box(HX * 2, 0.7, 0.45, SX, 16.4, 21.3); // crane runways
+    for (const z of [-3.6, 2]) p.b(mat.yellow).box(66, 0.03, 0.3, x(1), 0.05, z); // walkway lines
+    for (const [a, z] of [[-24, 4], [0, 4], [24, 4]]) p.b(mat.lamp).box(5, 0.35, 0.5, x(a), 13.4, HZ - 0.8);
+    { const t = logoTex(256, "#f1f2f3", true), w = 22, h = w * t.image.height / t.image.width; // company name on the far wall
+      p.b(dark).box(w + 0.8, h + 0.8, 0.3, x(9), 10.3, HZ - 0.65);
+      const s = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), x(9), 10.3, HZ - 0.84); s.rotation.y = Math.PI; p.add(s); }
+
+    // machining centres: enclosed mills with a window, a control panel on an arm and a status light
+    const mill = (z) => {
+      const g = new THREE.Group();
+      g.add(mesh(new RoundedBoxGeometry(8, 8.6, 10, 3, 0.35), body, 0, 4.4, 0), mesh(new THREE.BoxGeometry(8.1, 1, 10.1), dark, 0, 0.6, 0), mesh(new THREE.BoxGeometry(5, 3, 5), body, -1.2, 9.8, 0),
+        mesh(new THREE.BoxGeometry(0.2, 3.9, 5.4), mat.cabGlass, 4, 5.4, -0.8), mesh(new THREE.BoxGeometry(0.3, 0.35, 5.8), mat.orange, 4.02, 7.6, -0.8), mesh(new THREE.BoxGeometry(0.35, 3, 0.25), mat.steelDark, 4.15, 5.2, 2.1),
+        mesh(new THREE.BoxGeometry(1.6, 0.25, 0.25), mat.steelDark, 4.6, 6.6, 4), mesh(new RoundedBoxGeometry(0.5, 2.6, 2, 2, 0.12), dark, 5.5, 5.8, 4), mesh(new THREE.BoxGeometry(0.06, 1.1, 1.4), new THREE.MeshStandardMaterial({ color: 0x7fb7e6, emissive: 0x4f9fe0, emissiveIntensity: 0.9 }), 5.78, 6.3, 4),
+        mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x5fd38d, emissive: 0x3fc777, emissiveIntensity: 1 }), 2.6, 9.4, 4));
+      mergeByMat(g); g.position.set(x(-30), 0.05, z); p.add(g);
+    };
+    mill(-14); mill(-1);
+    { // lathe
+      const g = new THREE.Group();
+      g.add(mesh(new RoundedBoxGeometry(4.4, 3, 12, 2, 0.2), dark, 0, 1.5, 0), mesh(new RoundedBoxGeometry(4.2, 3.6, 4, 2, 0.25), body, 0, 4.6, -4), mesh(new THREE.BoxGeometry(3, 1.6, 2), body, 0, 3.9, 4.4), mesh(new THREE.BoxGeometry(3.2, 0.5, 8), mat.steel, 0, 3.2, 1));
+      const c = mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 20), VM.chrome, 0, 4.7, 1); c.rotation.x = Math.PI / 2; const ch = mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.9, 24), mat.steel, 0, 4.7, -1.6); ch.rotation.x = Math.PI / 2;
+      g.add(c, ch); mergeByMat(g); g.position.set(x(-30), 0.05, 13); p.add(g);
+    }
+
+    // two flat cutting tables with a travelling gantry: router (wood) and plasma (steel)
+    const table = (cx, cz, w, d, top) => {
+      p.b(dark).box(w, 1.6, d, x(cx), 1.4, cz).box(0.5, 0.5, d + 0.4, x(cx - w / 2), 2.5, cz).box(0.5, 0.5, d + 0.4, x(cx + w / 2), 2.5, cz);
+      for (const s of [-1, 1]) p.b(mat.steel).box(w + 1, 0.35, 0.4, x(cx), 2.6, cz + s * (d / 2 + 0.4));
+      const sheet = mesh(new THREE.PlaneGeometry(w - 1.4, d - 0.8), top, x(cx), 2.32, cz); sheet.rotation.x = -Math.PI / 2; p.add(sheet);
+      const g = new THREE.Group();
+      g.add(mesh(new THREE.BoxGeometry(1.1, 1.5, d + 2), mat.orange, 0, 5, 0), mesh(new THREE.BoxGeometry(1.3, 3.2, 0.5), dark, 0, 3.8, -d / 2 - 0.8), mesh(new THREE.BoxGeometry(1.3, 3.2, 0.5), dark, 0, 3.8, d / 2 + 0.8));
+      mergeByMat(g);
+      const head = new THREE.Group(); head.add(mesh(new RoundedBoxGeometry(1.4, 2.4, 1.5, 2, 0.15), body, 1, 4.9, 0), mesh(new THREE.CylinderGeometry(0.16, 0.1, 1.3, 10), mat.steel, 1, 3.1, 0)); g.add(head);
+      g.position.set(x(cx), 0, cz); p.add(g);
+      return { g, head, cx, cz, w: w / 2 - 2.4, d: d / 2 - 1.2 };
+    };
+    const cutTex = (bg, line, draw) => { const t = tex(1024, 512, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = line; g.lineWidth = 7; draw(g); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+    const router = table(-9, -12, 18, 9, M(0xffffff, { roughness: 0.75, map: cutTex("#d9b586", "#6d4a27", (g) => { // cabinet sides, an arched door, millwork
+      g.strokeRect(40, 40, 230, 190); g.strokeRect(40, 270, 230, 200); g.strokeRect(310, 40, 150, 430);
+      for (const a of [510, 690]) { g.beginPath(); g.moveTo(a, 470); g.lineTo(a, 160); g.arc(a + 70, 160, 70, Math.PI, 0); g.lineTo(a + 140, 470); g.closePath(); g.stroke(); }
+      for (let i = 0; i < 4; i++) g.strokeRect(870, 40 + i * 110, 115, 85); }) }));
+    const plasma = table(14, -12, 16, 9, M(0xffffff, { roughness: 0.5, metalness: 0.35, map: cutTex("#79828b", "#15181b", (g) => { // base plates and gussets
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const a = 50 + i * 150, b = 50 + j * 220; g.strokeRect(a, b, 120, 180); for (const [u, v] of [[25, 30], [95, 30], [25, 150], [95, 150]]) { g.beginPath(); g.arc(a + u, b + v, 9, 0, 7); g.stroke(); } }
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(690, 50 + i * 145); g.lineTo(940, 50 + i * 145); g.lineTo(690, 170 + i * 145); g.closePath(); g.stroke(); } }) }));
+
+    // cabinetry: benches, cabinet boxes being put together, finished run with doors, sheet stock
+    for (const cx of [-13, 1]) {
+      p.b(ply).box(9, 0.35, 4, x(cx), 3.2, 8);
+      for (const a of [-4, 4]) for (const b of [-1.6, 1.6]) p.b(mat.steelDark).box(0.3, 3, 0.3, x(cx + a), 1.5, 8 + b);
+      p.b(ply).box(8, 0.2, 3.2, x(cx), 0.9, 8);
+    }
+    const cab = (cx, y, cz, w = 3, h = 3, d = 2.2, fin = false) => { // open box, or finished with a door and pull
+      const m = fin ? oak : ply;
+      p.b(m).box(w, 0.14, d, x(cx), y + 0.07, cz).box(w, 0.14, d, x(cx), y + h, cz).box(0.14, h, d, x(cx - w / 2), y + h / 2, cz).box(0.14, h, d, x(cx + w / 2), y + h / 2, cz).box(w, h, 0.1, x(cx), y + h / 2, cz + d / 2).box(w, 0.1, d - 0.2, x(cx), y + h / 2, cz);
+      if (fin) { p.b(m).box(w - 0.2, h - 0.2, 0.14, x(cx), y + h / 2, cz - d / 2); p.b(ply).box(w - 1, h - 1, 0.06, x(cx), y + h / 2, cz - d / 2 - 0.08); p.b(dark).box(0.1, 0.8, 0.15, x(cx + w / 2 - 0.4), y + h / 2, cz - d / 2 - 0.15); }
+    };
+    cab(-15, 3.4, 8); cab(-11, 3.4, 8, 3.4, 2.4); cab(0, 3.4, 8, 3, 3);
+    for (let i = 0; i < 4; i++) cab(9.6 + i * 3.1, 0.1, 5.6, 3, 4.2, 2.6, true);
+    for (let i = 0; i < 9; i++) p.b(i % 3 ? ply : oak).box(8.5, 0.16, 4.2, x(-22 + (i % 2) * 0.2), 0.7 + i * 0.18, 7.8);
+    p.b(mat.lumber).box(8.6, 0.5, 0.5, x(-22), 0.3, 6.4).box(8.6, 0.5, 0.5, x(-22), 0.3, 9.2);
+
+    // steel storage rack along the south wall: tube, pipe and beams
+    for (const a of [-25, -18, -11]) { p.b(mat.steelDark).box(0.6, 11, 0.6, x(a), 5.5, 20.4); for (const y of [1.6, 4.4, 7.2, 10]) p.b(mat.orange).box(0.4, 0.4, 3.6, x(a), y, 18.8); }
+    for (let i = 0; i < 6; i++) p.c(mat.steel).rod([x(-27.5), 2.1, 17.5 + i * 0.55], [x(-8.5), 2.1, 17.5 + i * 0.55], 0.24);
+    for (let i = 0; i < 5; i++) p.b(mat.joist).box(18, 0.55, 0.55, x(-18), 4.9, 17.5 + i * 0.68);
+    for (let i = 0; i < 3; i++) p.b(mat.steelDark).box(18.5, 0.14, 0.9, x(-18), 7.5, 17.7 + i * 1.1).box(18.5, 0.9, 0.12, x(-18), 7.95, 17.7 + i * 1.1).box(18.5, 0.14, 0.9, x(-18), 8.4, 17.7 + i * 1.1);
+    for (let i = 0; i < 4; i++) p.c(mat.duct).rod([x(-26.5), 10.5, 17.7 + i * 0.75], [x(-9.5), 10.5, 17.7 + i * 0.75], 0.3);
+
+    { // press brake
+      const g = new THREE.Group();
+      g.add(mesh(new THREE.BoxGeometry(12, 3.4, 1.4), body, 0, 7.4, 0), mesh(new THREE.BoxGeometry(12, 3, 1.4), body, 0, 1.8, 0), mesh(new THREE.BoxGeometry(1, 8.8, 3.4), dark, -6, 4.6, 0.6), mesh(new THREE.BoxGeometry(1, 8.8, 3.4), dark, 6, 4.6, 0.6),
+        mesh(new THREE.BoxGeometry(11, 0.9, 0.3), mat.steel, 0, 5.4, 0), mesh(new THREE.BoxGeometry(11, 0.5, 0.5), mat.steel, 0, 3.5, 0), mesh(new THREE.BoxGeometry(12, 0.4, 1.5), mat.orange, 0, 8.9, 0), mesh(new THREE.BoxGeometry(7, 0.1, 2.6), mat.duct, 0, 3.95, -1.4));
+      mergeByMat(g); g.position.set(x(3), 0.05, 18.2); p.add(g);
+    }
+
+    // welding bay: curtains, steel table, a frame being welded, gas bottles
+    p.b(curtain).box(0.08, 6.4, 9.5, x(18.8), 3.9, 15.4); p.b(mat.steelDark).box(0.18, 0.18, 9.8, x(18.8), 7.2, 15.4).box(0.18, 7.2, 0.18, x(18.8), 3.6, 10.6);
+    p.b(mat.steelDark).box(9, 0.5, 4.6, x(26), 3, 14.4); for (const a of [-4, 4]) for (const b of [-1.8, 1.8]) p.b(mat.steelDark).box(0.4, 2.8, 0.4, x(26 + a), 1.4, 14.4 + b);
+    p.b(mat.steel).box(7, 0.4, 0.4, x(26), 3.5, 13).box(7, 0.4, 0.4, x(26), 3.5, 15.8).box(0.4, 0.4, 3, x(22.6), 3.5, 14.4).box(0.4, 0.4, 3, x(29.4), 3.5, 14.4).box(0.4, 2.6, 0.4, x(26), 4.9, 13).box(0.4, 2.6, 0.4, x(22.6), 4.9, 13);
+    p.b(mat.orange).box(1.8, 2.4, 2.6, x(32.4), 1.5, 17.6); p.c(mat.gear).rod([x(33.6), 0, 14], [x(33.6), 4.8, 14], 0.42).rod([x(33.6), 0, 12.8], [x(33.6), 4.8, 12.8], 0.42);
+    // finished railings and a pallet of brackets waiting to ship by the big door
+    for (const z of [6.4, 7.6]) { p.b(dark).box(9, 0.25, 0.25, x(29.5), 3.7, z).box(9, 0.2, 0.2, x(29.5), 0.7, z); for (let i = 0; i <= 12; i++) p.b(dark).box(0.14, 3, 0.14, x(25.2 + i * 0.72), 2.2, z); }
+    p.b(mat.lumber).box(4.4, 0.5, 4.4, x(29.5), 0.35, -13); p.b(mat.steel).box(1.7, 1.1, 1.7, x(28.5), 1.2, -14).box(1.7, 1.1, 1.7, x(30.5), 1.2, -14).box(1.7, 1.1, 1.7, x(28.5), 1.2, -12).box(1.7, 1.1, 1.7, x(30.5), 1.2, -12).box(1.7, 1.1, 1.7, x(29.5), 2.35, -13);
+
+    // bridge crane: travels the shop with a steel beam on the hook
+    const bridge = new THREE.Group();
+    bridge.add(mesh(new THREE.BoxGeometry(1, 1.5, 43), mat.yellow, 0, 17.6, 0), mesh(new THREE.BoxGeometry(3.6, 0.9, 1), dark, 0, 17, -21.3), mesh(new THREE.BoxGeometry(3.6, 0.9, 1), dark, 0, 17, 21.3));
+    const hoist = new THREE.Group();
+    hoist.add(mesh(new RoundedBoxGeometry(2, 1.5, 2.4, 2, 0.2), mat.orange, 0, 16.2, 0), mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 8), mat.steelDark, 0, 13.8, 0), mesh(new THREE.BoxGeometry(10, 0.12, 0.9), mat.steel, 0, 11.9, 0), mesh(new THREE.BoxGeometry(10, 1, 0.12), mat.steel, 0, 11.4, 0), mesh(new THREE.BoxGeometry(10, 0.12, 0.9), mat.steel, 0, 10.9, 0));
+    bridge.add(hoist); bridge.position.x = SX; p.add(bridge);
+
+    // people
+    worker(p, [x(-23.6), 0.05, -11], -Math.PI / 2, "point"); worker(p, [x(-24.6), 0.05, 13], -Math.PI / 2, "hammer");
+    worker(p, [x(-9), 0.05, -4.9], Math.PI, "look"); worker(p, [x(-13), 0.05, 4.7], 0, "hammer"); worker(p, [x(1), 0.05, 11.3], Math.PI, "bend");
+    worker(p, [x(4), 0.05, 14.6], 0, "carry"); worker(p, [x(24), 0.05, 11], 0, "bend"); worker(p, [x(-22), 0.05, -0.8], 0, "walk", { walk: [x(30), -0.8], speed: 3 });
+
+    // light from the welding and plasma arcs, and the sparks they throw
+    const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(0.25, "rgba(190,220,255,.8)"); r.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+    const glow = (size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(size); return s; };
+    const weldAt = new THREE.Vector3(x(24.6), 3.9, 13), weld = glow(11), cut = glow(6.5);
+    weld.position.copy(weldAt); p.add(weld); p.add(cut);
+    const N = small ? 36 : 70, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffb259, size: 0.75, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sparks.frustumCulled = false; p.add(sparks);
+    p.done();
+
+    const cutAt = new THREE.Vector3();
+    shopTick = (t, dt) => {
+      for (const [m, w] of [[router, 0.33], [plasma, 0.24]]) { m.g.position.x = x(m.cx) + Math.sin(t * w) * m.w; m.head.position.z = Math.sin(t * w * 3.7) * m.d; }
+      bridge.position.x = SX - 2 + Math.sin(t * 0.09) * 17; hoist.position.z = 9 + Math.sin(t * 0.13) * 5;
+      cutAt.set(plasma.g.position.x + 1, 2.5, plasma.cz + plasma.head.position.z); cut.position.copy(cutAt);
+      const on = Math.sin(t * 0.9) > -0.55; // the welder stops now and then
+      weld.material.opacity = on ? 0.55 + Math.random() * 0.45 : 0; cut.material.opacity = 0.6 + Math.random() * 0.4;
+      for (let i = 0; i < N; i++) {
+        const j = i * 3;
+        if ((life[i] -= dt) <= 0) {
+          const from = i % 2 ? cutAt : weldAt, a = Math.random() * 6.283, v = 2 + Math.random() * 5;
+          pos[j] = from.x; pos[j + 1] = i % 2 || on ? from.y : -9; pos[j + 2] = from.z;
+          vel[j] = Math.cos(a) * v; vel[j + 1] = 3 + Math.random() * 5; vel[j + 2] = Math.sin(a) * v; life[i] = 0.3 + Math.random() * 0.6;
+        }
+        vel[j + 1] -= 24 * dt; pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
+      }
+      sg.attributes.position.needsUpdate = true;
+    };
+  }
+
   function crewTick(t) {
     for (const c of crew) {
       if (!c.part.visible || !c.P.root.visible) continue;
@@ -1703,7 +1851,7 @@ function start(host) {
 
   function tickParts(t, dt) {
     for (const p of parts) {
-      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway);
+      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.shop || shopOn);
       let local;
       if (!on) local = -Infinity;
       else if (p.stage < stage) local = Infinity;
@@ -1980,6 +2128,7 @@ function start(host) {
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
      { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
+     shop: show the fabrication shop next door (t is then measured from its centre);
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
      window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
   let drift = 0, polBack = null, liveFor = 0;
@@ -1992,6 +2141,11 @@ function start(host) {
     if (v && v.key !== view?.key) drift = 0;
     if (v && v.finished !== undefined && !doneSent) { // this step is already built when the section arrives
       stageAt = nowS() - 1e4; for (const n of [2, 3, 4, 5]) { placed[n] = n <= stage; placedAt[n] = nowS() - 1e4; }
+    }
+    if (shopOn !== !!v?.shop) { // the sun's shadow window follows whichever building is on show
+      shopOn = !shopOn; const dx = shopOn ? SX : 0;
+      sun.position.x += dx - sun.target.position.x; sun.target.position.x = dx; sun.target.updateMatrixWorld();
+      target.x += shopOn ? SX : -SX; // jump with it, so one building takes the other's place in the middle of the screen
     }
     view = v;
     if (was || v) wake();
@@ -2009,6 +2163,7 @@ function start(host) {
     craneTick(dt, t);
     crewTick(t);
     moversTick(dt);
+    if (shopOn) shopTick(t, dt);
     if (drum) drum.rotation.y += dt * 1.6;
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     const lit = stage >= 6 ? 1 : 0;
@@ -2022,7 +2177,7 @@ function start(host) {
     const [m, ty] = FRAME[Math.min(stage, 6)], pace = !view ? 0.7 : view.live ? Math.min(9, 2.4 + (liveFor += dt) * 5) : 2.6;
     if (!view?.live) liveFor = 0;
     rMul = damp(rMul, view ? view.r : m, pace, dt);
-    if (view) tGoal.set(view.t[0], view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
+    if (view) tGoal.set(view.t[0] + (view.shop ? SX : 0), view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
     target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
     if (view) { // the page is telling a story: fly to its viewpoint, by the short way round
       drift += dt * (view.drift || 0);
