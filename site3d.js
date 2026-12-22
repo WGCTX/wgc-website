@@ -387,6 +387,7 @@ function start(host) {
   }
 
   const parts = [];
+  let place = ""; // "", or the extra scene on show: "dig" (sewer) or "shop" (fabrication)
   const cursor = [0, 0, 0, 0, 0, 0, 0], lastStart = [0, 0, 0, 0, 0, 0, 0];
   const stageEnd = [0, 0, 0, 0, 0, 0, 0], craneEnd = [0, 0, 0, 0, 0, 0, 0];
   /* A part is one activity in a step. Options:
@@ -397,7 +398,7 @@ function start(host) {
      at     start time in the step (default: after the previous activity), par = start with the previous one
      until  the step it leaves at; crane = waits for the crane to set it; label = the live "now" line */
   const part = (stage, o = {}) => {
-    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false, shop = false } = o;
+    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false, place: where = "" } = o;
     const g = new THREE.Group();
     const batches = new Map(), objs = [];
     const P = {
@@ -434,11 +435,11 @@ function start(host) {
         else if (par) st = lastStart[stage];
         else st = cursor[stage];
         st += lag;
-        if (!crane) {
+        if (where) { /* shown by the page, not part of the schedule */ } else if (!crane) {
           if (!par && typeof at !== "number") { cursor[stage] = st + last + P.dur * 0.55; lastStart[stage] = st; }
           stageEnd[stage] = Math.max(stageEnd[stage], st + span);
         } else craneEnd[stage] = Math.max(craneEnd[stage], span);
-        parts.push({ g, stage, until, crane, cut, shop, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
+        parts.push({ g, stage, until, crane, cut, place: where, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
         g.visible = false;
         scene.add(g);
         return g;
@@ -1614,13 +1615,13 @@ function start(host) {
   }
 
   /* ---------- the fabrication shop beside the building ----------
-     Shown only when the page talks about manufacturing (view.shop), roof off, seen from the north-east:
+     Shown only with view.place "shop", rising piece by piece with view.grow, roof off, seen from the north-east:
      machining along the west wall, routing and plasma cutting in front, cabinetry in the middle,
      steel storage, press brake and welding along the south wall, a bridge crane over all of it. */
-  let shopOn = false, shopTick = null;
+  let shopTick = null;
   const SX = 140; // shop centre, east of the service drive
   {
-    const p = part(6, { at: 0, from: "rise", dur: 0.55, shop: true });
+    const p = part(6, { at: 0, from: "grow", gap: 0.007, dur: 0.55, place: "shop" });
     const x = (v) => SX + v, HX = 36, HZ = 22, WH = 15;
     const wall = M(0x59636d, { metalness: 0.45, roughness: 0.5 }), rib = M(0x6c7782, { metalness: 0.5, roughness: 0.45 });
     const body = M(0xe4e7ea, { metalness: 0.2, roughness: 0.4 }), dark = M(0x2a2f35, { metalness: 0.5, roughness: 0.45 }), ply = M(0xd8b182, { roughness: 0.75 }), oak = M(0xa8703f, { roughness: 0.6 });
@@ -1727,18 +1728,20 @@ function start(host) {
     bridge.add(hoist); bridge.position.x = SX; p.add(bridge);
 
     // people
+    p.as("pop", () => {
     worker(p, [x(-23.6), 0.05, -11], -Math.PI / 2, "point"); worker(p, [x(-24.6), 0.05, 13], -Math.PI / 2, "hammer");
     worker(p, [x(-9), 0.05, -4.9], Math.PI, "look"); worker(p, [x(-13), 0.05, 4.7], 0, "hammer"); worker(p, [x(1), 0.05, 11.3], Math.PI, "bend");
     worker(p, [x(4), 0.05, 14.6], 0, "carry"); worker(p, [x(24), 0.05, 11], 0, "bend"); worker(p, [x(-22), 0.05, -0.8], 0, "walk", { walk: [x(30), -0.8], speed: 3 });
+    });
 
     // light from the welding and plasma arcs, and the sparks they throw
     const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(0.25, "rgba(190,220,255,.8)"); r.addColorStop(1, "rgba(120,170,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     const glow = (size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(size); return s; };
     const weldAt = new THREE.Vector3(x(24.6), 3.9, 13), weld = glow(11), cut = glow(6.5);
-    weld.position.copy(weldAt); p.add(weld); p.add(cut);
+    weld.position.copy(weldAt); p.add(weld, { mode: "pop" }); p.add(cut, { mode: "pop" });
     const N = small ? 36 : 70, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
     const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffb259, size: 0.75, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sparks.frustumCulled = false; p.add(sparks);
+    const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffb259, size: 0.75, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sparks.frustumCulled = false; p.add(sparks, { mode: "pop" });
     p.done();
 
     const cutAt = new THREE.Vector3();
@@ -1758,6 +1761,89 @@ function start(host) {
         vel[j + 1] -= 24 * dt; pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
       }
       sg.attributes.position.needsUpdate = true;
+    };
+  }
+
+  /* ---------- the deep sewer dig west of the site ----------
+     Shown with view.place "dig": the ground opens and deepens, then the bedding, trench shield, concrete pipe,
+     manhole and a retaining wall come in piece by piece as the visitor scrolls (view.grow, 0 to 1). */
+  const DX = -136, DZ = 22, PW = 33, PD = 12, DEEP = 11; // centre, half length, half width, depth
+  const flatGround = ground.geometry, openGround = (() => {
+    const s = new THREE.Shape(); s.absarc(0, 0, 2400, 0, Math.PI * 2);
+    const h = new THREE.Path(), y = -DZ; h.moveTo(DX - PW, y - PD); h.lineTo(DX - PW, y + PD); h.lineTo(DX + PW, y + PD); h.lineTo(DX + PW, y - PD); h.closePath();
+    s.holes.push(h); return new THREE.ShapeGeometry(s, 48);
+  })();
+  let pit = null, digTick = null;
+  {
+    { // sloped and benched sides, one ring after another down to the bottom
+      const rings = [[PW, PD, 0], [PW - 1.5, PD - 3.2, -4.6], [PW - 1.8, PD - 5, -4.9], [PW - 3, PD - 6.6, -DEEP]], pos = [];
+      const c = (r, i) => [(i === 0 || i === 3 ? -1 : 1) * r[0], r[2], (i < 2 ? -1 : 1) * r[1]];
+      const quad = (a, b, d, e) => pos.push(...a, ...b, ...d, ...a, ...d, ...e);
+      for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(c(rings[k], i), c(rings[k + 1], i), c(rings[k + 1], j), c(rings[k], j)); }
+      const b = rings.at(-1); quad(c(b, 0), c(b, 3), c(b, 2), c(b, 1));
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+      const m = pbr(M(0xa98a6c, { roughness: 1, side: THREE.DoubleSide }), "dry_ground_rocks", 9, { tint: 0.7, nor: 1.4, macro: 0.6 });
+      pit = mesh(g, m, DX, -0.62, DZ); pit.receiveShadow = true; pit.visible = false; scene.add(pit);
+    }
+    const p = part(0, { until: 1, at: 0, from: "grow", gap: 0.03, dur: 0.6, place: "dig" });
+    const x = (v) => DX + v, z = (v) => DZ + v, BOT = -DEEP - 0.6;
+    const conc = pbr(M(0xd4d1ca, { roughness: 0.9, side: THREE.DoubleSide }), "concrete_floor_02", 7, { diff: 0.35, nor: 0.5, ao: 0.3 });
+    const gravel = M(0x8f8b84, { roughness: 1 }), shield = M(0xe9b53a, { metalness: 0.3, roughness: 0.5 }), form = M(0xc99a5e, { roughness: 0.75 });
+
+    // the excavator, first on site
+    const made = makeExcavator(), boom2 = made.boom;
+    made.ex.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    made.ex.position.set(x(10), -0.5, z(-PD - 9)); p.add(made.ex, { keepShadow: true, mode: "pop" });
+    // spoil piles from the dig
+    p.as("pop", () => [[-41, -6, 7, 4.6], [-43, 5, 8, 5.2], [-40, 14, 6, 3.8]].forEach(([a, b, w, h], i) => { const s = mesh(heapGeo(1, 20 + i), mat.soil, x(a), -0.8, z(b)); s.scale.set(w, h, w * 1.05); p.add(s); }));
+    p.pause(0.5);
+
+    // retaining wall behind the excavator: footing, finished bays, then the bay still in forms with its steel showing
+    const wz = z(-46);
+    p.b(conc).box(66, 1.2, 9, x(0), -0.3, wz + 1);
+    for (let i = 0; i < 4; i++) p.b(conc).box(11.7, 11, 1.4, x(-27 + i * 12), 5.6, wz);
+    for (let i = 0; i < 4; i++) p.b(conc).box(12, 0.7, 2, x(-27 + i * 12), 11.4, wz);
+    p.b(mat.soil).box(48, 10.4, 16, x(-9), 4.7, wz - 8.8);
+    for (let i = 0; i < 11; i++) p.c(mat.rebar).rod([x(16.2 + i * 1.5), 0, wz], [x(16.2 + i * 1.5), 12.4, wz], 0.09);
+    for (let i = 0; i < 6; i++) p.c(mat.rebar).rod([x(15.4), 1.8 + i * 1.9, wz], [x(32), 1.8 + i * 1.9, wz], 0.08);
+    for (let i = 0; i < 2; i++) p.b(form).box(4, 9.5, 0.25, x(17.6 + i * 4.1), 5, wz + 1);
+    for (let i = 0; i < 3; i++) p.b(mat.lumber).beam([x(16.5 + i * 3.6), 7.5, wz + 1.2], [x(16.5 + i * 3.6), 0.2, wz + 6.5], 0.35);
+
+    // down in the trench
+    p.b(gravel).box(PW * 2 - 7, 0.7, 6.4, x(0), BOT + 0.35, z(0));
+    const PIPE = new THREE.LatheGeometry([[2.1, -4], [2.75, -4], [2.75, 2.9], [3.15, 3.1], [3.15, 4], [2.1, 4], [2.1, -4]].map(([a, b]) => new THREE.Vector2(a, b)), 36); PIPE.rotateZ(-Math.PI / 2);
+    const RING = new THREE.LatheGeometry([[2.7, -1.5], [3.4, -1.5], [3.4, 1.5], [2.7, 1.5], [2.7, -1.5]].map(([a, b]) => new THREE.Vector2(a, b)), 36);
+    p.as("pop", () => {
+      for (const a of [-25, -17]) p.b(conc, PIPE).box(1, 1, 1, x(a), BOT + 3.6, z(0));
+      for (let i = 0; i < 4; i++) p.b(conc, RING).box(1, 1, 1, x(-10), BOT + 2.2 + i * 3, z(0)); // manhole going up to street level
+      for (const a of [-2.5, 5.5]) p.b(conc, PIPE).box(1, 1, 1, x(a), BOT + 3.6, z(0));
+    });
+    // trench shield where the crew is working
+    for (const s of [-1, 1]) { p.b(shield).box(18, 8, 0.45, x(11), BOT + 4.4, z(s * 4.7)); for (const a of [2.6, 11, 19.4]) p.b(mat.steelDark).box(0.5, 8.2, 0.6, x(a), BOT + 4.5, z(s * 4.8)); }
+    p.as("growz", () => { for (const a of [2.6, 19.4]) for (const y of [2.6, 7.6]) p.b(mat.steelDark).box(0.5, 0.5, 9.4, x(a), BOT + y, z(0)); });
+    // ladder out, stock at the edge, guard rail and cones
+    for (const s of [-0.6, 0.6]) p.b(mat.orange).beam([x(24 + s), BOT + 0.6, z(2.4)], [x(24 + s), 2.6, z(PD - 1.6)], 0.16);
+    for (let i = 0; i < 10; i++) { const k = 0.05 + i * 0.09; p.b(mat.orange).box(1.2, 0.14, 0.14, x(24), BOT + 0.6 + (2 - BOT) * k, z(2.4 + (PD - 4) * k)); }
+    p.as("pop", () => {
+      for (const [a, y] of [[-20, 2.3], [-11, 2.3], [-2, 2.3]]) p.b(conc, PIPE).box(1, 1, 1, x(a), y, z(PD + 6));
+      for (const a of [9, 17]) p.b(conc, RING).box(1, 1, 1, x(a), 1, z(PD + 6.5));
+      const CONE = new THREE.ConeGeometry(0.5, 1, 14);
+      for (let i = 0; i < 6; i++) p.b(mat.orange, CONE).box(1.5, 2.4, 1.5, x(-30 + i * 12), 0.7, z(PD + 1.6));
+    });
+    // the next length of pipe on its way down
+    const hang = new THREE.Group();
+    hang.add(mesh(PIPE, conc, 0, 0, 0));
+    for (const a of [-2.4, 2.4]) { const c = mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.2, 6), mat.steelDark, a / 2, 5.5, 0); c.rotation.z = a > 0 ? 0.4 : -0.4; hang.add(c); const b = mesh(new THREE.TorusGeometry(2.85, 0.1, 6, 28), mat.steelDark, a, 0, 0); b.rotation.y = Math.PI / 2; hang.add(b); }
+    hang.position.set(x(12), -3.2, z(-1)); hang.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); p.add(hang, { keepShadow: true, mode: "pop" });
+    p.as("pop", () => {
+      worker(p, [x(16.5), BOT + 0.75, z(1.4)], -Math.PI / 2, "overhead"); worker(p, [x(-20), BOT + 0.75, z(-3.9)], 0.6, "shovel"); worker(p, [x(21), BOT + 0.75, z(0)], -1.5, "look");
+      worker(p, [x(19), -0.4, z(PD + 3)], Math.PI + 0.5, "point"); worker(p, [x(20), -0.4, wz + 3], Math.PI, "hammer"); worker(p, [x(-28), -0.4, z(PD + 3)], 0, "walk", { walk: [x(6), z(PD + 3)], speed: 2.6 });
+    });
+    p.done();
+    digTick = (t, grow) => {
+      pit.scale.y = Math.max(0.02, easeInOut(Math.min(1, grow / 0.42)));
+      boom2.rotation.x = Math.sin(t * 0.5) * 0.05 - 0.12;
+      hang.position.y = -3.4 + Math.sin(t * 0.5) * 0.7; hang.rotation.y = Math.sin(t * 0.37) * 0.07;
     };
   }
 
@@ -1851,9 +1937,10 @@ function start(host) {
 
   function tickParts(t, dt) {
     for (const p of parts) {
-      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.shop || shopOn);
+      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.place || p.place === place);
       let local;
       if (!on) local = -Infinity;
+      else if (p.place) local = (view?.grow ?? 1) * (p.span + 0.02); // the scroll builds it
       else if (p.stage < stage) local = Infinity;
       else local = t - (p.crane ? placedAt[p.stage] : stageAt) - p.start;
       const key = !on ? "off" : local === Infinity || local > p.span ? "full" : "";
@@ -2128,7 +2215,7 @@ function start(host) {
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
      { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
-     shop: show the fabrication shop next door (t is then measured from its centre);
+     place: show an extra scene, "dig" or "shop" (for the shop, t is measured from its centre); grow: how far it has risen, 0-1;
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
      window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
   let drift = 0, polBack = null, liveFor = 0;
@@ -2142,10 +2229,11 @@ function start(host) {
     if (v && v.finished !== undefined && !doneSent) { // this step is already built when the section arrives
       stageAt = nowS() - 1e4; for (const n of [2, 3, 4, 5]) { placed[n] = n <= stage; placedAt[n] = nowS() - 1e4; }
     }
-    if (shopOn !== !!v?.shop) { // the sun's shadow window follows whichever building is on show
-      shopOn = !shopOn; const dx = shopOn ? SX : 0;
-      sun.position.x += dx - sun.target.position.x; sun.target.position.x = dx; sun.target.updateMatrixWorld();
-      target.x += shopOn ? SX : -SX; // jump with it, so one building takes the other's place in the middle of the screen
+    const next = v?.place || "";
+    if (next !== place) {
+      const jump = (next === "shop" ? SX : 0) - (place === "shop" ? SX : 0);
+      place = next; pit.visible = place === "dig"; grid.visible = !pit.visible; ground.geometry = pit.visible ? openGround : flatGround;
+      target.x += jump; // jump with it, so one building takes the other's place in the middle of the screen
     }
     view = v;
     if (was || v) wake();
@@ -2163,21 +2251,23 @@ function start(host) {
     craneTick(dt, t);
     crewTick(t);
     moversTick(dt);
-    if (shopOn) shopTick(t, dt);
+    if (place === "shop") shopTick(t, dt); else if (place === "dig") digTick(t, view?.grow ?? 1);
+    const sx = place === "shop" ? SX : place === "dig" ? Math.round(Math.max(DX, Math.min(0, target.x)) / 10) * 10 : 0; // the sun's shadow window follows what is on show
+    if (sx !== sun.target.position.x) { sun.position.x += sx - sun.target.position.x; sun.target.position.x = sx; sun.target.updateMatrixWorld(); }
     if (drum) drum.rotation.y += dt * 1.6;
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     const lit = stage >= 6 ? 1 : 0;
     mat.glass.emissiveIntensity = damp(mat.glass.emissiveIntensity, lit * 0.5, 2.5, dt);
     mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 + mood * 2 : 0, 2.5, dt);
     // after dark, before the building has its own lights, the same lamp works as the crew's floodlight inside the frame
-    const flood = mood > 0.3 && stage < 5;
-    glowLight.position.set(0, flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
-    glowLight.intensity = damp(glowLight.intensity, flood ? 2600 * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
+    const flood = mood > 0.3 && (stage < 5 || place === "shop");
+    glowLight.position.set(place === "shop" ? SX : 0, flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
+    glowLight.intensity = damp(glowLight.intensity, flood ? (place === "shop" ? 1100 : 2600) * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
 
     const [m, ty] = FRAME[Math.min(stage, 6)], pace = !view ? 0.7 : view.live ? Math.min(9, 2.4 + (liveFor += dt) * 5) : 2.6;
     if (!view?.live) liveFor = 0;
     rMul = damp(rMul, view ? view.r : m, pace, dt);
-    if (view) tGoal.set(view.t[0] + (view.shop ? SX : 0), view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
+    if (view) tGoal.set(view.t[0] + (view.place === "shop" ? SX : 0), view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
     target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
     if (view) { // the page is telling a story: fly to its viewpoint, by the short way round
       drift += dt * (view.drift || 0);

@@ -85,18 +85,27 @@
     }));
     return () => { // the camera for this exact scroll position
       const i = Math.min(n - 1, Math.floor(at)), f = at - i, A = views[i], B = views[Math.min(n - 1, i + 1)], last = i === n - 1, k = last ? 0 : soft(clamp((f - TURN) / (1 - TURN)));
+      // an extra scene can start coming up before its chapter (lead) and finishes a little into it (tail)
+      const j = B.place && !last && f > 1 - (B.lead || 1 - SWAP) ? i + 1 : f > SWAP && !last ? i + 1 : i, X = views[j], lead = X.lead || 1 - SWAP;
+      const dark = (v) => (v.dawn ? 1 : v.mood || 0), dawn = A.dawn ? 1 - soft(clamp((f - 0.08) / 0.42)) : dark(A);
       const now = f > SWAP ? B : A, sway = (A.sway || 0) * (last ? f : (Math.min(f, TURN) / TURN) * (1 - k)); // never quite still
-      return { stage: now.stage, cut: now.cut, shop: now.shop, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
-        az: mix(A.az, B.az, k) + sway, mood: mix(A.mood || 0, B.mood || 0, soft(clamp((f - SWAP + 0.05) / 0.1))), mid: true, live: true };
+      return { stage: now.stage, cut: now.cut, place: X.place, grow: X.place ? clamp((at - j + lead) / (lead + (X.tail || 0.4))) : 1, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
+        az: mix(A.az, B.az, k) + sway, mood: mix(dawn, last ? dawn : dark(B), soft(clamp((f - SWAP + 0.05) / 0.1))), mid: true, live: true };
     };
   };
 
-  // three divisions: one continuous turn around the site, from daylight on the trench, to steel at night, to the fabrication shop next door
+  // three divisions: one continuous turn around the site, from daylight on the trench, down into the sewer dig, to steel at night, to the fabrication shop next door
   const divs = $(".divisions");
+  if (divs) { // the infrastructure card becomes two scenes: utilities, then the deep sewer dig (same services, split in two)
+    const one = divs.children[0], two = one.cloneNode(true);
+    $("p", one).textContent = "Excavation, trenching, site prep and underground utilities.";
+    $("h3", two).textContent = "Sewer & Retaining Walls"; $("p", two).textContent = "Sanitary sewer, foundations and retaining walls."; one.after(two);
+  }
   if (divs) look("#divisions", chapters(divs, [
     { stage: 0, t: [-34, 3, 72], r: 0.4, az: 0.3, pol: 1.16, sway: 0.25 },
+    { stage: 0, t: [-134, 5, 12], r: 0.42, az: 0.9, pol: 0.86, sway: 0.25, place: "dig", lead: 0.46, tail: 0.3 },
     { stage: 2, t: [0, 13, 0], r: 0.66, az: 1.85, pol: 1.3, sway: 0.2, mood: 1 },
-    { stage: 6, t: [0, 5.5, 0], r: 0.5, az: 2.2, pol: 0.94, sway: 0.4, shop: true },
+    { stage: 6, t: [0, 5.5, 0], r: 0.5, az: 2.2, pol: 0.94, sway: 0.4, place: "shop", dawn: true, tail: 0.42 },
   ]));
 
   // the service sheets swing in, each on its own arc
@@ -189,7 +198,7 @@
     let v = null;
     if (best < 2) v = { off: true, key: "off" }; // a solid section covers the screen
     else if (w) { const s = w.view(); v = { ...s, key: w.el.id + s.stage + (s.live ? "" : s.az), finished: true }; }
-    const key = v ? v.key + (v.live ? v.az.toFixed(4) + v.r.toFixed(4) + v.mood : "") : "hero";
+    const key = v ? v.key + (v.live ? v.az.toFixed(4) + v.r.toFixed(4) + v.mood + v.place + v.grow.toFixed(3) : "") : "hero";
     if (key === sent) return;
     sent = key; window.wgcView = v;
     if (!v?.off) { const n = v ? v.stage : null; if (n !== stage) { stage = n; document.dispatchEvent(new CustomEvent("wgc:scene", { detail: n })); } }
