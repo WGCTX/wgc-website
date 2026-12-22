@@ -387,7 +387,7 @@ function start(host) {
   }
 
   const parts = [];
-  let place = ""; // "", or the extra scene on show: "dig" (sewer) or "shop" (fabrication)
+  let place = ""; // "", or the extra scene on show: "dig" (sewer), "shop" (fabrication) or "room" (trade by trade)
   const cursor = [0, 0, 0, 0, 0, 0, 0], lastStart = [0, 0, 0, 0, 0, 0, 0];
   const stageEnd = [0, 0, 0, 0, 0, 0, 0], craneEnd = [0, 0, 0, 0, 0, 0, 0];
   /* A part is one activity in a step. Options:
@@ -398,7 +398,7 @@ function start(host) {
      at     start time in the step (default: after the previous activity), par = start with the previous one
      until  the step it leaves at; crane = waits for the crane to set it; label = the live "now" line */
   const part = (stage, o = {}) => {
-    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false, place: where = "" } = o;
+    const { from = "drop", until = 99, crane = false, gap = 0, dur = 0.9, at, par = false, label = "", off = null, lag = 0, cut = false, place: where = "", win = null } = o;
     const g = new THREE.Group();
     const batches = new Map(), objs = [];
     const P = {
@@ -439,7 +439,7 @@ function start(host) {
           if (!par && typeof at !== "number") { cursor[stage] = st + last + P.dur * 0.55; lastStart[stage] = st; }
           stageEnd[stage] = Math.max(stageEnd[stage], st + span);
         } else craneEnd[stage] = Math.max(craneEnd[stage], span);
-        parts.push({ g, stage, until, crane, cut, place: where, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
+        parts.push({ g, stage, until, crane, cut, place: where, win, start: st, span, batches: [...batches.values()].filter((b) => b.im), objs, label, off: off ? V(off) : null, doneKey: "" });
         g.visible = false;
         scene.add(g);
         return g;
@@ -1847,6 +1847,153 @@ function start(host) {
     };
   }
 
+  /* ---------- trade by trade: one room, opened up, built in order as the visitor scrolls ----------
+     view.place "room", standing where the shop stands. Restroom on the left, break room on the right.
+     Each trade is its own part with a window of the scroll: win [start, finished, leaves]. */
+  {
+    const T = 10, x = (v) => SX + v, WX = 16, WZ = 11, H = 11, PX = -2, PZ = 1; // half sizes, wall height, partition line and its front end
+    const trade = (i, from, gap, dur = 0.5) => part(6, { at: 0, from, gap, dur, place: "room", win: [(i - 0.12) / T, (i + 0.5) / T, 9] });
+    const crewOf = (i) => part(6, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [(i - 0.1) / T, (i + 0.1) / T, (i + 0.86) / T] }); // a trade's people and materials leave with it
+    const copper = M(0xb8703c, { metalness: 0.85, roughness: 0.3 }), pvc = M(0xeff0ee, { roughness: 0.4 }), boxBlue = M(0x3a78d6, { roughness: 0.5 }), wire = M(0xe6c34a, { roughness: 0.5 });
+    const batt = M(0xe9b7ae, { roughness: 1 }), board = M(0xb9bec2, { roughness: 0.95 }), mud = M(0xf3f3f0, { roughness: 0.95 });
+    const tileW = M(0xe3e8e8, { roughness: 0.12, metalness: 0.05 }), tileA = M(0x2f5a63, { roughness: 0.14, metalness: 0.1 }), tileF = [M(0x565d63, { roughness: 0.35 }), M(0x666d73, { roughness: 0.35 })];
+    const paint = M(0xece5d8, { roughness: 0.85 }), accent = M(0x2f4658, { roughness: 0.85 }), plank = [M(0xb07c4a, { roughness: 0.5 }), M(0xa06d3e, { roughness: 0.5 }), M(0xbd8a57, { roughness: 0.5 })];
+    const oak = M(0x8f5d33, { roughness: 0.5 }), stoneTop = M(0xe9e8e4, { roughness: 0.2 }), dark = M(0x23272b, { metalness: 0.5, roughness: 0.4 }), china = M(0xf7f8f8, { roughness: 0.12 });
+    const WIN = [4.2, 11, 4, 8.6]; // window in the back wall: x from, x to, sill, head
+    const bays = []; // stud spaces [along, wall]
+    { // the slab is there from the start
+      const p = part(6, { at: 0, from: "rise", dur: 0.4, place: "room", win: [-1, 0, 9] });
+      p.b(mat.concrete).box(WX * 2 + 3, 0.8, WZ * 2 + 3, SX, -0.35, 0); p.done();
+    }
+    { // 1 framing: tracks, studs 16 in. on centre, window header and sill
+      const p = trade(0, "grow", 0.02), s = mat.joist;
+      p.b(s).box(WX * 2, 0.16, 0.5, SX, 0.12, -WZ).box(0.5, 0.16, WZ * 2, x(-WX), 0.12, 0).box(0.5, 0.16, WZ + PZ, x(PX), 0.12, (PZ - WZ) / 2);
+      for (let v = -WX; v <= WX + 0.01; v += 4 / 3) { const w = v > WIN[0] - 0.2 && v < WIN[1] + 0.2;
+        if (w) p.b(s).box(0.17, WIN[2] - 0.2, 0.48, x(v), WIN[2] / 2, -WZ).box(0.17, H - WIN[3], 0.48, x(v), (H + WIN[3]) / 2, -WZ); else p.b(s).box(0.17, H, 0.48, x(v), H / 2, -WZ);
+        bays.push([v + 2 / 3, "n", w || (v + 4 / 3 > WIN[0] && v < WIN[1])]); }
+      for (let v = -WZ + 4 / 3; v <= WZ; v += 4 / 3) { p.b(s).box(0.48, H, 0.17, x(-WX), H / 2, v); bays.push([v - 2 / 3, "w"]); }
+      for (let v = -WZ + 4 / 3; v <= PZ + 0.01; v += 4 / 3) { p.b(s).box(0.48, H, 0.17, x(PX), H / 2, v); bays.push([v - 2 / 3, "p"]); }
+      p.b(s).box(WIN[1] - WIN[0] + 0.4, 0.4, 0.5, x((WIN[0] + WIN[1]) / 2), WIN[2] - 0.2, -WZ).box(WIN[1] - WIN[0] + 0.4, 0.7, 0.5, x((WIN[0] + WIN[1]) / 2), WIN[3] + 0.35, -WZ);
+      p.b(s).box(WX * 2, 0.16, 0.5, SX, H, -WZ).box(0.5, 0.16, WZ * 2, x(-WX), H, 0).box(0.5, 0.16, WZ + PZ, x(PX), H, (PZ - WZ) / 2);
+      p.done();
+      const c = crewOf(0); for (let i = 0; i < 7; i++) c.b(s).box(9, 0.22, 0.5, x(7), 0.2 + (i >> 1) * 0.26, 6.5 + (i % 2) * 0.6);
+      worker(c, [x(2.2), 0.1, -8.6], Math.PI, "hammer"); worker(c, [x(-12.8), 0.1, 3], -Math.PI / 2, "overhead"); c.done();
+    }
+    { // 2 plumbing: copper supply through the studs, white drains and vents
+      const p = trade(1, "grow", 0.12), zc = -WZ;
+      p.c(copper).rod([x(12), 3.1, zc], [x(-15), 3.1, zc], 0.09).rod([x(12), 3.7, zc], [x(-15), 3.7, zc], 0.09);
+      p.c(pvc).rod([x(12), 1.5, zc], [x(-15.4), 0.9, zc], 0.2);
+      for (const v of [-13, -9, 7]) p.c(copper).rod([x(v - 0.35), 3.7, zc], [x(v - 0.35), 2.2, zc + 0.7], 0.08).rod([x(v + 0.35), 3.1, zc], [x(v + 0.35), 2.2, zc + 0.7], 0.08);
+      for (const v of [-13, -9, -4.6, 7]) { p.c(pvc).rod([x(v), 1.1, zc], [x(v), 1.8, zc + 0.8], 0.17); if (v !== 7) p.c(pvc).rod([x(v), 1.1, zc], [x(v), H + 1.4, zc], 0.17); }
+      p.c(copper).rod([x(-15.4), 0.2, zc], [x(-15.4), 3.8, zc], 0.12);
+      p.done();
+      const c = crewOf(1); for (let i = 0; i < 6; i++) c.c(i < 3 ? copper : pvc).rod([x(-13), 0.25 + (i % 3 ? 0.1 : 0), 4 + i * 0.4], [x(-4), 0.25 + (i % 3 ? 0.1 : 0), 4 + i * 0.4], i < 3 ? 0.1 : 0.18);
+      worker(c, [x(-11), 0.1, -8], Math.PI, "bend"); worker(c, [x(-5), 0.1, -6.5], Math.PI, "look"); c.done();
+    }
+    { // 3 electrical: panel, boxes, cable through the studs
+      const p = trade(2, "grow", 0.07);
+      p.b(mat.gear).box(0.5, 3.6, 1.7, x(-WX + 0.1), 5.6, 7);
+      for (const v of [6.6, 7, 7.4]) p.c(mat.steel).rod([x(-WX), 7.4, v], [x(-WX), H + 0.4, v], 0.09);
+      p.c(wire).rod([x(-WX), 8.8, 6.6], [x(-WX), 8.8, -WZ], 0.07).rod([x(-WX), 9.2, -WZ], [x(WX), 9.2, -WZ], 0.07).rod([x(PX), 8.8, -WZ], [x(PX), 8.8, PZ], 0.07);
+      const drop = (a, b, y) => { p.c(wire).rod([a, 9, b], [a, y, b], 0.06); p.b(boxBlue).box(0.45, 0.62, 0.45, a, y, b); };
+      for (const v of [-11, -6.2, 1, 3, 12.4, 15]) drop(x(v), -WZ + 0.05, v < -2 ? 4.6 : 4.3); for (const v of [-7, -2, 3]) drop(x(-WX + 0.05), v, 1.6); for (const v of [-7, -1]) drop(x(PX), v, v < -5 ? 1.6 : 4.3);
+      for (const v of [-11, -7.6]) drop(x(v), -WZ + 0.05, 8.2);
+      p.done();
+      const c = crewOf(2); c.c(wire).rod([x(6), 0.1, 5], [x(6), 1.2, 5], 0.9).rod([x(8.4), 0.1, 5.4], [x(8.4), 1.2, 5.4], 0.9); c.b(mat.steelDark).box(2.4, 1, 1.2, x(-9), 0.6, 6);
+      worker(c, [x(-13), 0.1, 6.6], -Math.PI / 2, "hammer"); worker(c, [x(2), 0.1, -8.4], Math.PI, "overhead"); c.done();
+    }
+    { // 4 HVAC: main duct along the top of the wall, drops and grilles
+      const p = trade(3, "growx", 0.25);
+      p.c(mat.duct).rod([x(-15.6), H + 1.5, -9.6], [x(15.6), H + 1.5, -9.6], 0.95);
+      for (let v = -13; v <= 14; v += 4.5) p.c(mat.steel).rod([x(v - 0.05), H + 1.5, -9.6], [x(v + 0.12), H + 1.5, -9.6], 1.04);
+      p.as("grow", () => { for (const v of [-12, 2, 13.4]) p.b(mat.duct).box(1.6, 1.6, 0.8, x(v), H + 0.1, -9.9); for (const v of [-12, 2, 13.4]) p.b(mat.white).box(2.2, 1.1, 0.14, x(v), 9.75, -10.45).box(1.9, 0.12, 0.2, x(v), 9.5, -10.42).box(1.9, 0.12, 0.2, x(v), 9.75, -10.42).box(1.9, 0.12, 0.2, x(v), 10, -10.42);
+        p.b(mat.steelDark).box(0.4, 1.4, 1.6, x(-15.6), H + 0.6, -9.6).box(0.4, 1.4, 1.6, x(PX), H + 0.6, -9.6).box(0.4, 1.4, 1.6, x(15.4), H + 0.6, -9.6); });
+      p.done();
+      const c = crewOf(3); c.c(mat.duct).rod([x(4), 1.1, 6.4], [x(12), 1.1, 6.4], 0.95);
+      worker(c, [x(5), 0.1, -7.6], Math.PI, "overhead"); worker(c, [x(-9), 0.1, -7], Math.PI, "overhead"); c.done();
+    }
+    { // 5 insulation: one batt in every stud space
+      const p = trade(4, "grow", 0.035);
+      for (const [v, w, open] of bays) {
+        if (w === "n" && v < WX) { if (open) p.b(batt).box(1.12, WIN[2] - 0.6, 0.36, x(v), (WIN[2] - 0.2) / 2, -WZ).box(1.12, H - WIN[3] - 1, 0.36, x(v), (H + WIN[3] + 0.6) / 2, -WZ); else p.b(batt).box(1.12, H - 0.4, 0.36, x(v), H / 2, -WZ); }
+        if (w === "w") p.b(batt).box(0.36, H - 0.4, 1.12, x(-WX), H / 2, v);
+        if (w === "p") p.b(batt).box(0.36, H - 0.4, 1.12, x(PX), H / 2, v);
+      }
+      p.done();
+      const c = crewOf(4); for (let i = 0; i < 6; i++) c.b(batt).box(3.6, 1.2, 1.8, x(6 + (i % 2) * 3.8), 0.75 + ((i / 2) | 0) * 1.25, 6);
+      worker(c, [x(0.4), 0.1, -8.4], Math.PI, "overhead"); worker(c, [x(-13), 0.1, -2], -Math.PI / 2, "hammer"); c.done();
+    }
+    { // 6 drywall: 4-ft sheets, then tape and mud on every joint
+      const p = trade(5, "grow", 0.05), F = -WZ + 0.31;
+      for (let v = -WX + 2.3; v < WX; v += 4) { const a = v - 2, b = Math.min(v + 2, WX), cut = b > WIN[0] && a < WIN[1];
+        if (!cut) p.b(board).box(b - a - 0.05, H, 0.11, x((a + b) / 2), H / 2 + 0.1, F);
+        else { p.b(board).box(b - a - 0.05, WIN[2], 0.11, x((a + b) / 2), WIN[2] / 2 + 0.05, F).box(b - a - 0.05, H - WIN[3], 0.11, x((a + b) / 2), (H + WIN[3]) / 2 + 0.05, F);
+          if (a < WIN[0]) p.b(board).box(WIN[0] - a, WIN[3] - WIN[2], 0.11, x((a + WIN[0]) / 2), (WIN[2] + WIN[3]) / 2, F); if (b > WIN[1]) p.b(board).box(b - WIN[1], WIN[3] - WIN[2], 0.11, x((b + WIN[1]) / 2), (WIN[2] + WIN[3]) / 2, F); } }
+      for (let v = -WZ + 2.3; v < WZ; v += 4) p.b(board).box(0.11, H, Math.min(3.95, WZ - v + 2), x(-WX + 0.31), H / 2 + 0.1, Math.min(v, (v - 2 + WZ) / 2));
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.b(board).box(0.11, H, 3.95, x(PX + s * 0.31), H / 2 + 0.1, -WZ + 2.2 + i * 4 - (i === 2 ? 0.2 : 0));
+      p.b(board).box(0.74, H, 0.11, x(PX), H / 2 + 0.1, PZ + 0.3);
+      for (let v = -WX + 4.3; v < WX - 1; v += 4) if (v < WIN[0] || v > WIN[1]) p.b(mud).box(0.55, H, 0.03, x(v), H / 2 + 0.1, F + 0.07);
+      for (let v = -WZ + 4.3; v < WZ - 1; v += 4) p.b(mud).box(0.03, H, 0.55, x(-WX + 0.38), H / 2 + 0.1, v);
+      for (let i = 1; i < 3; i++) p.b(mud).box(0.03, H, 0.55, x(PX + 0.38), H / 2 + 0.1, -WZ + 0.2 + i * 4);
+      p.as("pop", () => { const cx = x((WIN[0] + WIN[1]) / 2), cy = (WIN[2] + WIN[3]) / 2, w = WIN[1] - WIN[0], h = WIN[3] - WIN[2]; // window set in the opening
+        p.b(mat.glass).box(w, h, 0.06, cx, cy, -WZ - 0.05); p.b(dark).box(w, 0.18, 0.5, cx, WIN[2], -WZ + 0.12).box(w, 0.18, 0.5, cx, WIN[3], -WZ + 0.12).box(0.18, h, 0.5, x(WIN[0]), cy, -WZ + 0.12).box(0.18, h, 0.5, x(WIN[1]), cy, -WZ + 0.12).box(0.14, h, 0.3, cx, cy, -WZ); });
+      p.done();
+      const c = crewOf(5); for (let i = 0; i < 9; i++) c.b(board).box(9, 0.12, 4, x(8), 0.45 + i * 0.13, 6.4); c.b(mat.lumber).box(0.4, 0.35, 4, x(5), 0.22, 6.4).box(0.4, 0.35, 4, x(11), 0.22, 6.4); c.c(mat.white).rod([x(-9), 0.1, 3], [x(-9), 1.4, 3], 0.6);
+      worker(c, [x(2), 0.1, -8.3], Math.PI, "overhead"); worker(c, [x(-12.8), 0.1, -3], -Math.PI / 2, "hammer"); c.done();
+    }
+    { // 7 tile: restroom floor, then the walls, course by course
+      const p = trade(6, "pop", 0.018, 0.35), s = 1.65, x0 = -WX + 0.42;
+      for (let j = 0; j < 13; j++) for (let i = 0; i < 8; i++) p.b(tileF[(i + j) % 2]).box(s - 0.06, 0.1, s - 0.06, x(x0 + s * (i + 0.5)), 0.14, -WZ + 0.45 + s * (j + 0.5) - 0.02);
+      for (let k = 0; k < 9; k++) { const m = k === 6 ? tileA : tileW, y = 0.2 + 0.82 * (k + 0.5);
+        for (let i = 0; i < 8; i++) p.b(m).box(s - 0.05, 0.77, 0.08, x(x0 + s * (i + 0.5)), y, -WZ + 0.44);
+        for (let j = 0; j < 7; j++) p.b(m).box(0.08, 0.77, s - 0.05, x(-WX + 0.42), y, -WZ + 0.5 + s * (j + 0.5)); }
+      p.done();
+      const c = crewOf(6); for (let i = 0; i < 6; i++) c.b(i % 2 ? tileW : tileA).box(1.7, 0.6, 1.7, x(1.4 + (i % 3) * 2), 0.45 + ((i / 3) | 0) * 0.65, 3.4); c.c(mat.white).rod([x(-4.4), 0.2, 6], [x(-4.4), 1.5, 6], 0.6);
+      worker(c, [x(-8), 0.15, 4.4], Math.PI, "bend"); worker(c, [x(-12), 0.15, -8], Math.PI, "hammer"); c.done();
+    }
+    { // 8 paint: walls rolled out, one accent wall
+      const p = trade(7, "growx", 0.3, 0.8), F = -WZ + 0.42, a = PX + 0.4, up = (H + 7.7) / 2, h = H - 7.6;
+      p.b(paint).box(WIN[0] - a, H, 0.05, x((WIN[0] + a) / 2), H / 2 + 0.1, F).box(WIN[1] - WIN[0], WIN[2] - 0.1, 0.05, x((WIN[0] + WIN[1]) / 2), WIN[2] / 2, F).box(WIN[1] - WIN[0], H - WIN[3] - 0.05, 0.05, x((WIN[0] + WIN[1]) / 2), (H + WIN[3]) / 2 + 0.13, F).box(WX - WIN[1], H, 0.05, x((WX + WIN[1]) / 2), H / 2 + 0.1, F);
+      p.b(paint).box(13.3, h, 0.05, x((PX - WX) / 2), up + 0.06, F);
+      p.as("growz", () => { p.b(paint).box(0.05, h, WZ + PZ, x(-WX + 0.42), up + 0.06, (PZ - WZ) / 2).box(0.05, H, WZ - PZ, x(-WX + 0.42), H / 2 + 0.1, (WZ + PZ) / 2); p.b(accent).box(0.05, H, WZ + PZ, x(PX + 0.42), H / 2 + 0.1, (PZ - WZ) / 2 + 0.1); });
+      p.b(accent).box(0.85, H, 0.05, x(PX), H / 2 + 0.1, PZ + 0.38);
+      p.done();
+      const c = crewOf(7); for (const [v, m] of [[4, paint], [5.6, accent], [7.2, paint]]) c.c(m).rod([x(v), 0.15, 2], [x(v), 1.5, 2], 0.6); c.b(mat.stripe).box(12, 0.03, 5, x(7), 0.14, -7);
+      worker(c, [x(2.2), 0.1, -7.6], Math.PI, "overhead", { prop: box(0.12, 5, 0.12, mat.lumber, 0.7, 3.4, 0.9) }); worker(c, [x(1.6), 0.1, -2.6], -Math.PI / 2, "overhead"); c.done();
+    }
+    { // 9 flooring: planks laid from the back wall forward, then the base
+      const p = trade(8, "growx", 0.03, 0.35), x0 = PX + 0.42, x1 = WX - 0.1;
+      for (let j = 0; j < 23; j++) { const z = -WZ + 0.9 + j * 0.93; let a = z > PZ + 0.4 ? -WX + 13.65 : x0, len = 3 + (j * 2.7) % 5, i = j;
+        while (a < x1 - 0.05) { const b = Math.min(a + len, x1); p.b(plank[i++ % 3]).box(b - a - 0.03, 0.1, 0.9, x((a + b) / 2), 0.14, z); a = b; len = 7.5; } }
+      p.b(mat.white).box(WX - PX - 0.4, 0.5, 0.12, x((WX + PX) / 2), 0.42, -WZ + 0.5); p.as("growz", () => p.b(mat.white).box(0.12, 0.5, WZ + PZ, x(PX + 0.5), 0.42, (PZ - WZ) / 2).box(0.12, 0.5, WZ - PZ - 0.2, x(-WX + 0.5), 0.42, (WZ + PZ) / 2));
+      p.done();
+      const c = crewOf(8); for (let i = 0; i < 5; i++) c.b(plank[i % 3]).box(7, 0.4, 1.2, x(-9), 0.4 + i * 0.42, 6);
+      worker(c, [x(7), 0.15, 3], Math.PI, "bend"); worker(c, [x(12), 0.15, 5.4], -2.4, "bend"); c.done();
+    }
+    { // 10 millwork and fixtures: cabinets from the shop, counters, plumbing fixtures, lights, furniture
+      const p = trade(9, "grow", 0.05), bz = -WZ + 1.7;
+      for (let i = 0; i < 5; i++) { const cx = 0.3 + i * 2.95; p.b(oak).box(2.9, 3, 2.3, x(cx), 1.7, bz); p.b(M(0xa9713f, { roughness: 0.45 })).box(2.6, 2.6, 0.08, x(cx), 1.75, bz + 1.19); p.b(dark).box(1, 0.1, 0.15, x(cx), 2.8, bz + 1.28); }
+      p.b(stoneTop).box(14.9, 0.22, 2.6, x(6.2), 3.3, bz + 0.05).box(14.9, 0.7, 0.1, x(6.2), 3.7, -WZ + 0.5);
+      for (const [a, w] of [[0.9, 5.2], [13.4, 4]]) { p.b(oak).box(w, 2.7, 1.3, x(a), 7.5, -WZ + 1.1); for (let i = 0; i < 2; i++) p.b(dark).box(0.1, 0.9, 0.12, x(a + (i ? 0.3 : -0.3)), 6.8, -WZ + 1.8); p.b(oak).box(0.05, 2.7, 0.03, x(a), 7.5, -WZ + 1.77); p.b(mat.lamp).box(w - 0.4, 0.08, 0.2, x(a), 6.1, -WZ + 1.3); }
+      p.b(mat.steelDark).box(2.2, 0.06, 1.4, x(7.5), 3.42, bz + 0.1); p.c(VM.chrome).rod([x(7.5), 3.4, bz - 0.8], [x(7.5), 4.7, bz - 0.8], 0.08).rod([x(7.5), 4.7, bz - 0.8], [x(7.5), 4.5, bz], 0.07);
+      p.b(mat.rtu).box(2.8, 6.3, 2.5, x(PX + 2), 3.3, -3.2); p.b(dark).box(0.12, 2, 0.12, x(PX + 3.5), 4.6, -2.3).box(0.05, 0.06, 2.5, x(PX + 3.43), 2.5, -3.2);
+      // restroom
+      p.b(oak).box(7.4, 1.1, 2.2, x(-11), 2.6, -WZ + 1.7); p.b(stoneTop).box(7.8, 0.22, 2.4, x(-11), 3.25, -WZ + 1.7);
+      for (const v of [-13, -9]) { p.c(china).rod([x(v), 3.3, -WZ + 1.8], [x(v), 3.75, -WZ + 1.8], 0.75); p.c(VM.chrome).rod([x(v), 3.3, -WZ + 0.85], [x(v), 4.4, -WZ + 0.85], 0.07).rod([x(v), 4.4, -WZ + 0.85], [x(v), 4.3, -WZ + 1.5], 0.06); }
+      p.b(M(0xc9d6dc, { metalness: 1, roughness: 0.06 })).box(6.8, 3, 0.08, x(-11), 6.1, -WZ + 0.56); p.b(mat.lamp).box(6.4, 0.25, 0.3, x(-11), 7.95, -WZ + 0.7);
+      p.b(china).box(1.6, 1.5, 0.8, x(-4.6), 2.6, -WZ + 0.95); p.c(china).rod([x(-4.6), 0.2, -WZ + 2.1], [x(-4.6), 1.5, -WZ + 2.1], 0.55).rod([x(-4.6), 1.5, -WZ + 2.3], [x(-4.6), 1.75, -WZ + 2.3], 0.95);
+      p.c(VM.chrome).rod([x(PX - 0.7), 3, -WZ + 1], [x(PX - 0.7), 3, -WZ + 4.6], 0.08); p.b(dark).box(0.5, 1.2, 1, x(-WX + 0.8), 4.4, -4);
+      // table, stools, plants, wall light
+      p.b(oak).box(7, 0.22, 3.2, x(8), 3.1, 3.6); for (const a of [-3, 3]) p.b(dark).box(0.2, 3, 2.4, x(8 + a), 1.55, 3.6);
+      for (const [a, b] of [[5.8, 1], [8, 1], [10.2, 1], [5.8, 6.2], [8, 6.2], [10.2, 6.2]]) { p.c(accent).rod([x(a), 1.75, b], [x(a), 1.95, b], 0.65); p.c(dark).rod([x(a), 0.2, b], [x(a), 1.75, b], 0.09).rod([x(a), 0.18, b], [x(a), 0.26, b], 0.6); }
+      p.c(mat.white).rod([x(14.4), 0.2, 7.6], [x(14.4), 1.8, 7.6], 0.8); p.b(mat.plant, new THREE.IcosahedronGeometry(0.5, 1)).box(3, 3.4, 3, x(14.4), 3.3, 7.6);
+      p.b(mat.lamp).box(0.2, 0.2, 3.4, x(PX + 0.6), 8.6, 0 - 1.6);
+      p.done();
+      const c = part(6, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [0.89, 0.93, 9] });
+      worker(c, [x(0.6), 0.15, 5.4], 2.4, "look", { look: { noVest: true, skin: 1, pants: 0 } }); worker(c, [x(3), 0.15, 8.2], 2.9, "point"); c.done();
+    }
+  }
+
   function crewTick(t) {
     for (const c of crew) {
       if (!c.part.visible || !c.P.root.visible) continue;
@@ -1936,10 +2083,12 @@ function start(host) {
   };
 
   function tickParts(t, dt) {
+    const grown = view?.grow ?? 1;
     for (const p of parts) {
-      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.place || p.place === place);
+      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.place || p.place === place) && (!p.win || grown < p.win[2]);
       let local;
       if (!on) local = -Infinity;
+      else if (p.win) local = grown < p.win[0] ? -1 : Math.min(1, (grown - p.win[0]) / (p.win[1] - p.win[0])) * (p.span + 0.02);
       else if (p.place) local = (view?.grow ?? 1) * (p.span + 0.02); // the scroll builds it
       else if (p.stage < stage) local = Infinity;
       else local = t - (p.crane ? placedAt[p.stage] : stageAt) - p.start;
@@ -2215,10 +2364,11 @@ function start(host) {
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
      { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
-     place: show an extra scene, "dig" or "shop" (for the shop, t is measured from its centre); grow: how far it has risen, 0-1;
+     place: show an extra scene, "dig", "shop" or "room" (for the last two, t is measured from their centre); grow: how far it has risen, 0-1;
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
      window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
   let drift = 0, polBack = null, liveFor = 0;
+  const offsetOf = (n) => (n === "shop" || n === "room" ? SX : 0); // these two stand east of the building
   const setView = (v) => {
     const was = covered; covered = !!(v && v.off);
     if (covered) return;
@@ -2231,7 +2381,10 @@ function start(host) {
     }
     const next = v?.place || "";
     if (next !== place) {
-      const jump = (next === "shop" ? SX : 0) - (place === "shop" ? SX : 0);
+      const jump = offsetOf(next) - offsetOf(place), near = next === "room";
+      if (near !== (place === "room")) { // a room needs a tighter, finer shadow than a building
+        const k = near ? 34 : 120; Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = near ? 0.12 : 0.45;
+      }
       place = next; pit.visible = place === "dig"; grid.visible = !pit.visible; ground.geometry = pit.visible ? openGround : flatGround;
       target.x += jump; // jump with it, so one building takes the other's place in the middle of the screen
     }
@@ -2252,7 +2405,7 @@ function start(host) {
     crewTick(t);
     moversTick(dt);
     if (place === "shop") shopTick(t, dt); else if (place === "dig") digTick(t, view?.grow ?? 1);
-    const sx = place === "shop" ? SX : place === "dig" ? Math.round(Math.max(DX, Math.min(0, target.x)) / 10) * 10 : 0; // the sun's shadow window follows what is on show
+    const sx = offsetOf(place) ? SX : place === "dig" ? Math.round(Math.max(DX, Math.min(0, target.x)) / 10) * 10 : 0; // the sun's shadow window follows what is on show
     if (sx !== sun.target.position.x) { sun.position.x += sx - sun.target.position.x; sun.target.position.x = sx; sun.target.updateMatrixWorld(); }
     if (drum) drum.rotation.y += dt * 1.6;
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
@@ -2260,14 +2413,14 @@ function start(host) {
     mat.glass.emissiveIntensity = damp(mat.glass.emissiveIntensity, lit * 0.5, 2.5, dt);
     mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 + mood * 2 : 0, 2.5, dt);
     // after dark, before the building has its own lights, the same lamp works as the crew's floodlight inside the frame
-    const flood = mood > 0.3 && (stage < 5 || place === "shop");
-    glowLight.position.set(place === "shop" ? SX : 0, flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
-    glowLight.intensity = damp(glowLight.intensity, flood ? (place === "shop" ? 1100 : 2600) * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
+    const flood = mood > 0.3 && (stage < 5 || place === "shop" || place === "room");
+    glowLight.position.set(offsetOf(place), place === "room" ? 13 : flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
+    glowLight.intensity = damp(glowLight.intensity, flood ? (place === "room" ? 420 : place === "shop" ? 1100 : 2600) * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
 
     const [m, ty] = FRAME[Math.min(stage, 6)], pace = !view ? 0.7 : view.live ? Math.min(9, 2.4 + (liveFor += dt) * 5) : 2.6;
     if (!view?.live) liveFor = 0;
     rMul = damp(rMul, view ? view.r : m, pace, dt);
-    if (view) tGoal.set(view.t[0] + (view.place === "shop" ? SX : 0), view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
+    if (view) tGoal.set(view.t[0] + offsetOf(view.place), view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
     target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
     if (view) { // the page is telling a story: fly to its viewpoint, by the short way round
       drift += dt * (view.drift || 0);

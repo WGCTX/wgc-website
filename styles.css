@@ -476,10 +476,10 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .fx .site3d{position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-2}
 /* dark sections are windows onto the 3D; the shade keeps the words easy to read */
 .fx .section.dark{border:0;background:linear-gradient(90deg,rgba(20,22,24,.9),rgba(20,22,24,.62))}
-.fx #divisions,.fx #management{background:none}
+.fx #divisions,.fx #management,.fx #interiors{background:none}
 /* shade behind the section title only; it clears before the building takes the screen */
-.fx #divisions::before,.fx #management::before{content:"";position:absolute;inset:0 0 auto;height:min(760px,95vh);pointer-events:none;background:linear-gradient(90deg,rgba(20,22,24,.9) 0%,rgba(20,22,24,.7) 34%,rgba(20,22,24,0) 66%);-webkit-mask:linear-gradient(transparent,#000 22%,#000 55%,transparent);mask:linear-gradient(transparent,#000 22%,#000 55%,transparent)}
-.fx #management>.wrap{position:relative}
+.fx #divisions::before,.fx #management::before,.fx #interiors::before{content:"";position:absolute;inset:0 0 auto;height:min(760px,95vh);pointer-events:none;background:linear-gradient(90deg,rgba(20,22,24,.9) 0%,rgba(20,22,24,.7) 34%,rgba(20,22,24,0) 66%);-webkit-mask:linear-gradient(transparent,#000 22%,#000 55%,transparent);mask:linear-gradient(transparent,#000 22%,#000 55%,transparent)}
+.fx #management>.wrap,.fx #interiors>.wrap{position:relative}
 /* the opening words leave at different speeds */
 @media (min-width:641px){
   .fx .hero-inner>*{translate:0 calc(var(--g,0)*-60px);opacity:calc(1 - var(--g,0)*1.5)}
@@ -505,7 +505,7 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 
 /* chapters: the screen holds still, the scroll turns the building, captions swap underneath it */
 @media (min-height:560px){
-  .fx .pin{position:relative;height:calc(var(--n,3)*120vh + 60vh)}
+  .fx .pin{position:relative;height:calc(var(--n,3)*var(--step,120vh) + 60vh)}
   .fx .hold{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column}
   .fx .chapters{display:block;position:relative;flex:1;border:0}
   .fx .chapters>*{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:0 0 26px;max-width:none;background:none;border:0;border-radius:0;overflow:visible;will-change:transform,opacity;
@@ -525,6 +525,13 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .fx .marks{display:flex;gap:8px;padding:0 0 34px;width:min(360px,100%);margin:0 auto;position:relative}
   .fx .mark{flex:1;height:3px;background:rgba(255,255,255,.22);position:relative}
   .fx .mark::after{content:"";position:absolute;inset:0;background:var(--orange);transform:scaleX(var(--f,0));transform-origin:left}
+
+  /* named chapters (trade by trade): click a name to jump to it */
+  .fx .marks.named{width:100%;gap:10px}
+  .fx .named .mark{height:auto;padding:12px 0 0;border:0;background:none;color:#9aa1a8;font:600 13px/1.2 var(--body);text-align:left;cursor:pointer}
+  .fx .named .mark::before,.fx .named .mark::after{content:"";position:absolute;inset:0 0 auto;height:3px;background:rgba(255,255,255,.22)}
+  .fx .named .mark::after{background:var(--orange)}
+  .fx .named .mark.now,.fx .named .mark:hover{color:#fff}
 
   /* projects: the work passes by in an arc */
   .fx .pin.pan{height:calc(100vh + var(--run,0px)*1.05)}
@@ -561,11 +568,14 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .fx .w.lit{color:#f1f2f3}
 
 @media (max-width:900px){
-  .fx #divisions::before,.fx #management::before{display:none}
-  .fx #divisions>.wrap>.sec-head,.fx #management>.wrap>.sec-head{padding:26px 22px;margin:0 -8px 56px;border-radius:var(--r);background:rgba(20,22,24,.84)}
+  .fx #divisions::before,.fx #management::before,.fx #interiors::before{display:none}
+  .fx #divisions>.wrap>.sec-head,.fx #management>.wrap>.sec-head,.fx #interiors>.wrap>.sec-head{padding:26px 22px;margin:0 -8px 56px;border-radius:var(--r);background:rgba(20,22,24,.84)}
   .fx .div-card p{font-size:17px;margin-top:12px}
   .fx .pm.chapters span{font-size:18px;margin-top:12px}
-  .fx .marks{padding-bottom:100px} /* clear of the call bar */
+  .fx .marks{padding-bottom:100px}
+  .fx .marks.named{gap:5px}
+  .fx .named .mark{height:24px;padding:0}
+  .fx .named .mark-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* clear of the call bar */
   .fx #divisions .stats{padding:24px 22px;margin:40px -8px 0;width:auto}
   .fx #why,.fx #industries,.fx #about{background:rgba(20,22,24,.66)}
   .fx .pan .sec-head{margin:20px 0 20px}

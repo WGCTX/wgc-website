@@ -59,12 +59,19 @@
      together; the old caption lifts away, there is a short beat with none, and the new one settles in. */
   const TURN = 0.4, SWAP = 0.84; // where in a chapter the turn starts, and where the change happens
   const mix = (a, b, k) => a + (b - a) * k;
-  const chapters = (box, views) => {
+  // opts: step = screens of scrolling per chapter, whole = one scene that grows through all the chapters, names = chapter names to jump to
+  const chapters = (box, views, opts = {}) => {
     const items = [...box.children], n = items.length, pin = make("pin"), hold = make("hold"), marks = make("marks");
     own([box, ...items]); box.classList.add("chapters");
-    pin.style.setProperty("--n", n); marks.setAttribute("aria-hidden", "true");
+    pin.style.setProperty("--n", n); if (opts.step) pin.style.setProperty("--step", `${opts.step}vh`);
+    if (!opts.names) marks.setAttribute("aria-hidden", "true"); else { marks.classList.add("named"); marks.setAttribute("role", "group"); marks.setAttribute("aria-label", "Jump to a trade"); }
     box.before(pin); pin.append(hold); hold.append(box, marks);
-    items.forEach(() => marks.append(make("mark", "i")));
+    const jump = (i, behavior) => { const r = pin.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.5) / n), behavior }); };
+    items.forEach((c, i) => {
+      const m = make("mark", opts.names ? "button" : "i");
+      if (opts.names) { m.type = "button"; m.append(Object.assign(make("mark-name", "span"), { textContent: opts.names[i] })); m.addEventListener("click", () => jump(i, "smooth")); }
+      marks.append(m);
+    });
     let at = 0;
     scene(pin, (r, vh) => {
       at = clamp(-r.top / Math.max(1, r.height - vh)) * n;
@@ -74,14 +81,13 @@
         const o = soft(come) * (1 - soft(go));
         c.style.setProperty("--o", o.toFixed(3)); c.style.setProperty("--v", o > 0.01 ? "visible" : "hidden");
         c.style.setProperty("--y", `${(18 * (1 - soft(come)) - 14 * soft(go)).toFixed(1)}px`);
-        marks.children[i].style.setProperty("--f", clamp(at - i).toFixed(3));
+        marks.children[i].style.setProperty("--f", clamp(at - i).toFixed(3)); marks.children[i].classList.toggle("now", Math.min(n - 1, Math.floor(at)) === i);
       });
     });
     // a keyboard visitor who tabs to a chapter gets that chapter on screen
     items.forEach((c, i) => c.addEventListener("focus", () => {
       if (!c.matches(":focus-visible")) return;
-      const r = pin.getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.25) / n), behavior: "instant" });
+      jump(i, "instant");
     }));
     return () => { // the camera for this exact scroll position
       const i = Math.min(n - 1, Math.floor(at)), f = at - i, A = views[i], B = views[Math.min(n - 1, i + 1)], last = i === n - 1, k = last ? 0 : soft(clamp((f - TURN) / (1 - TURN)));
@@ -89,7 +95,7 @@
       const j = B.place && !last && f > 1 - (B.lead || 1 - SWAP) ? i + 1 : f > SWAP && !last ? i + 1 : i, X = views[j], lead = X.lead || 1 - SWAP;
       const dark = (v) => (v.dawn ? 1 : v.mood || 0), dawn = A.dawn ? 1 - soft(clamp((f - 0.08) / 0.42)) : dark(A);
       const now = f > SWAP ? B : A, sway = (A.sway || 0) * (last ? f : (Math.min(f, TURN) / TURN) * (1 - k)); // never quite still
-      return { stage: now.stage, cut: now.cut, place: X.place, grow: X.place ? clamp((at - j + lead) / (lead + (X.tail || 0.4))) : 1, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
+      return { stage: now.stage, cut: now.cut, place: X.place, grow: opts.whole ? at / n : X.place ? clamp((at - j + lead) / (lead + (X.tail || 0.4))) : 1, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
         az: mix(A.az, B.az, k) + sway, mood: mix(dawn, last ? dawn : dark(B), soft(clamp((f - SWAP + 0.05) / 0.1))), mid: true, live: true };
     };
   };
@@ -127,7 +133,17 @@
   once($(".why"), $$(".why-card"), 90, { x: -14 });
   look("#why", VIEW.columns);
 
-  const pm = $(".pm");
+  // trade by trade: one room goes from bare slab to finished, and the camera leans towards the trade at work
+  const tb = $("#interiors .pm");
+  if (tb) {
+    const at = (x, z, r, az, pol = 1.12) => ({ stage: 6, place: "room", t: [x, 4.6, z], r, az, pol, sway: 0.08 });
+    look("#interiors", chapters(tb, [
+      at(0, -1, 0.27, 0.42), at(-6, -5, 0.19, 0.08), at(-3, -3, 0.23, 0.35), at(0, -4, 0.24, 0.2, 1.2), at(-2, -3, 0.24, 0.42),
+      at(1, -3, 0.24, 0.5), at(-9, -3, 0.2, 0.12, 1.02), at(5, -4, 0.21, 0.5), at(6, -1, 0.22, 0.62, 0.98), { ...at(0.5, -1.5, 0.225, 0.34), mood: 0.75 },
+    ], { step: 80, whole: true, names: [...tb.children].map((c) => $("b", c).textContent) }));
+  }
+
+  const pm = $("#management .pm");
   if (pm) look("#management", chapters(pm, JOB));
 
   once($(".industries"), $$(".ind"), 80, { x: -38 });
