@@ -51,7 +51,7 @@ const PHOTO = {
   "job-crew": "Crew in hard hats and safety vests at a site safety briefing",
   "job-tunnel": "Worker standing in a large pipe inside a shored trench",
 };
-const photoFor = (s) => (s.group === "Infrastructure" ? "job-tunnel" : s.group === "Management" || s.form === "commercial" || s.form === "historic" ? "job-site" : "job-crew");
+const photoFor = (s) => (s.group === "Infrastructure" ? "job-tunnel" : s.group === "Management" || s.form === "commercial" || s.form === "industrial" || s.form === "historic" ? "job-site" : "job-crew");
 
 const footer = () => `<footer class="footer" id="contact">
   <div class="wrap foot-grid">
@@ -198,13 +198,13 @@ ${sec("Related services", cards(s.related.map((r) => { const x = svc(r); return 
 ${closing(s.form)}`,
   });
 }
-const groups = [["Construction", "Buildings and homes: new, added to, remodeled or restored."], ["Infrastructure", "What goes in the ground first: earthwork, utilities and concrete."], ["Manufacturing", "Our shop: cabinets, millwork, CNC parts and metal."], ["Management", "Planning, pricing and control for the whole project."]];
+const groups = [["Commercial and industrial", "Buildings that work for a living: new, added to, remodeled or restored."], ["Infrastructure", "What goes in the ground first: earthwork, utilities and concrete."], ["Manufacturing", "Our shop: cabinets, millwork, CNC parts and metal."], ["Management", "Planning, pricing and control for the whole project."], ["Residential", "Additions and remodels for homeowners, run with the same planning."]];
 const svcCards = (g) => cards(SERVICES.filter((s) => s.group === g).map((s) => [`/services/${s.slug}/`, s.name, sentence(s.intro).length > 150 ? s.desc : s.intro]));
 page({
-  path: "/services/", title: "Construction Services in El Paso & West Texas", desc: "All WGC construction services: commercial and residential building, historic restoration, concrete, excavation, underground utilities, roofing and fabrication.",
+  path: "/services/", title: "Commercial & Industrial Construction Services, El Paso", desc: "WGC construction services: commercial and industrial building, remodeling, concrete, excavation, underground utilities, steel, roofing, fabrication and homes.",
   h1: "Construction services", intro: "Three divisions and one point of responsibility. Choose a service to see what we take on, how the work is done and what to ask before you hire anyone.", crumbs: [], crumb: "Services", pageType: "CollectionPage",
   ld: [{ "@type": "ItemList", itemListElement: SERVICES.map((s, i) => ({ "@type": "ListItem", position: i + 1, name: s.name, url: `${SITE.url}/services/${s.slug}/` })) }],
-  body: groups.map(([g, d], i) => sec(g, `<p class="p-lead">${d}</p>${svcCards(g)}`, i % 2 ? "" : "light", g.toLowerCase())).join("\n") + closing(),
+  body: groups.map(([g, d], i) => sec(g, `<p class="p-lead">${d}</p>${svcCards(g)}`, i % 2 ? "" : "light", g.toLowerCase().replace(/ /g, "-"))).join("\n") + closing(),
 });
 
 /* ---------- service areas ---------- */
@@ -266,8 +266,8 @@ page({
 /* ---------- company pages ---------- */
 page({
   path: "/about/", title: "About Western General Contracting, El Paso TX", desc: "Western General Contracting is an El Paso general contractor with construction, infrastructure and manufacturing divisions under one roof. How we work and why.",
-  h1: "About Western General Contracting", intro: "A multidisciplinary construction company based in El Paso, Texas, working on residential, commercial and specialty construction projects.", crumbs: [], crumb: "About", pageType: "AboutPage",
-  body: `<section class="p-sec light"><div class="wrap p-two"><div><h2>Who we are</h2><p>WGC brings general contracting, construction management, structural work, historic restoration, infrastructure, architectural finishes and custom fabrication into one company. Our team has more than 50 years of combined experience.</p><p>There are three divisions. ${link("/services/#construction", "Construction")} builds, adds to and restores buildings. Infrastructure handles ${link("/services/excavation-site-work/", "excavation")}, ${link("/services/underground-utilities/", "underground utilities")} and ${link("/services/concrete-foundations/", "concrete")}. Manufacturing makes ${link("/services/custom-cabinetry/", "cabinetry")} and ${link("/services/cnc-fabrication/", "CNC and metal parts")}.</p></div>${pic("job-crew", PHOTO["job-crew"], "(max-width:900px) 92vw, 540px", "p-photo")}</div></section>
+  h1: "About Western General Contracting", intro: "A multidisciplinary construction company based in El Paso, Texas, focused on commercial and industrial construction. We also take on residential and specialty projects.", crumbs: [], crumb: "About", pageType: "AboutPage",
+  body: `<section class="p-sec light"><div class="wrap p-two"><div><h2>Who we are</h2><p>WGC brings general contracting, construction management, structural work, historic restoration, infrastructure, architectural finishes and custom fabrication into one company. Our team has more than 50 years of combined experience.</p><p>There are three divisions. ${link("/services/#commercial-and-industrial", "Construction")} builds, adds to and restores commercial and industrial buildings. Infrastructure handles ${link("/services/excavation-site-work/", "excavation")}, ${link("/services/underground-utilities/", "underground utilities")} and ${link("/services/concrete-foundations/", "concrete")}. Manufacturing makes ${link("/services/custom-cabinetry/", "cabinetry")} and ${link("/services/cnc-fabrication/", "CNC and metal parts")}.</p></div>${pic("job-crew", PHOTO["job-crew"], "(max-width:900px) 92vw, 540px", "p-photo")}</div></section>
 ${sec("How we price", `<div class="p-prose"><p>We measure first and price second. The proposal covers everything the job really needs, so you can compare real numbers. We do not win work with a low figure and make it up in change orders.</p><p>Every change during a job gets a written change order with the price and time it adds, and nothing moves forward until you sign it. ${link("/guides/compare-contractor-bids/", "Our guide to comparing bids")} works on ours too.</p></div>`)}
 ${sec("What we hold ourselves to", ul(["Integrity and accountability", "Technical problem-solving", "Quality craftsmanship", "Safety and responsibility", "Clear communication", "Continuous improvement"]), "light")}
 ${sec("Mission", `<div class="p-prose"><p>To give every customer the best from the start: honest scope, quality work and clear communication, priced fairly so we can keep doing the job right.</p></div>`)}${closing()}`,
@@ -291,7 +291,7 @@ page({
 });
 
 /* ---------- home page blocks ---------- */
-const HOME = { path: "/", title: "General Contractor in El Paso, TX | Western General Contracting", desc: "General contractor in El Paso, TX for commercial and residential construction, historic restoration, underground utilities and custom fabrication. Get a proposal." };
+const HOME = { path: "/", title: "General Contractor El Paso: Commercial & Industrial | WGC", desc: "General contractor in El Paso, TX for commercial and industrial construction: concrete, steel, roofing, underground utilities, remodels and custom fabrication." };
 let home = readFileSync(P("index.html"), "utf8");
 const fill = (name, html) => {
   const re = new RegExp(`(<!--seo:${name}-->)[\\s\\S]*?(<!--/seo:${name}-->)`);

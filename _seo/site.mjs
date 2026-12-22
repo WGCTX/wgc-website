@@ -5,7 +5,7 @@ export const SITE = {
   name: "Western General Contracting",
   shortName: "WGC",
   legalName: null,          // e.g. "Western General Contracting LLC", exactly as registered
-  description: "Western General Contracting is a multidisciplinary general contractor based in El Paso, Texas. It handles commercial and residential construction, historic restoration, civil and underground utility work, structural construction, and custom fabrication.",
+  description: "Western General Contracting is a multidisciplinary general contractor based in El Paso, Texas. It focuses on commercial and industrial construction, with civil and underground utility work, structural construction, custom fabrication and historic restoration, and also takes on residential projects.",
   phone: "+19154945074",
   phoneText: "(915) 494-5074",
   email: "westerncontractingtx@gmail.com",

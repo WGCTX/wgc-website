@@ -108,20 +108,24 @@
 
   const SCOPE = {
     residential: ["Home addition / extension", "Complete renovation", "Kitchen remodel", "Bathroom remodel", "Outdoor living space", "Structural modification", "New home", "Other"],
-    commercial: ["Commercial renovation", "Tenant improvement", "Hospitality construction", "Facility improvement", "Building maintenance", "Other"],
+    industrial: ["Warehouse / shop building", "Plant addition or changes", "Equipment pad / slab", "Loading dock / apron", "Mezzanine / platform", "Drains & utilities", "Metal roof / panels", "Other"],
+    commercial: ["New building", "Building addition", "Commercial renovation", "Tenant improvement", "Hospitality construction", "Facility improvement", "Building maintenance", "Other"],
     historic: ["Building rehabilitation", "Architectural preservation", "Hotel restoration", "Interior reconstruction", "Modernize existing systems", "Other"],
     civil: ["Excavation & trenching", "Underground utilities", "Sanitary sewer", "Site preparation", "Foundations & flatwork", "Retaining walls", "Other"],
     structural: ["Structural framing", "Steel construction", "Timber construction", "Beam installation", "Roofing system", "Canopy / pergola", "Other"],
     fabrication: ["CNC machining / routing", "Custom cabinetry", "Architectural millwork", "Metal fabrication", "Architectural components", "Precision parts", "Other"],
   };
-  const LABEL = { residential: "Residential construction", commercial: "Commercial construction", historic: "Historic restoration", civil: "Civil & infrastructure", structural: "Structural construction", fabrication: "Custom fabrication" };
+  const LABEL = { residential: "Residential construction", commercial: "Commercial construction", industrial: "Industrial construction", historic: "Historic restoration", civil: "Civil & infrastructure", structural: "Structural construction", fabrication: "Custom fabrication" };
 
   const renderScope = () => {
-    const t = form.jobType.value || "residential";
+    const t = form.jobType.value || "commercial";
     $("#scope-chips").innerHTML = SCOPE[t]
       .map((s) => `<label><input type="checkbox" name="scope" value="${s}"><span>${s}</span></label>`).join("");
   };
-  form.addEventListener("change", (e) => { if (e.target.name === "jobType") { renderScope(); setTimeout(() => go(1), 260); } });
+  // the property follows the kind of job, unless the visitor picked one themselves
+  let ownProperty = false;
+  const syncProperty = () => { const t = form.jobType.value; if (!ownProperty) $(`input[name=propertyType][value=${["residential", "industrial", "historic"].includes(t) ? t : "commercial"}]`, form).checked = true; };
+  form.addEventListener("change", (e) => { if (e.target.name === "propertyType") ownProperty = true; if (e.target.name === "jobType") { renderScope(); syncProperty(); setTimeout(() => go(1), 260); } });
 
   const size = $("#size"), sizeOut = $("#size-out");
   const showSize = () => { sizeOut.textContent = +size.value ? `${(+size.value).toLocaleString()} ft²` : "Not sure"; };
@@ -218,13 +222,13 @@
   // service cards jump into the wizard pre-filled
   $$(".svc, .trade-go [data-type]").forEach((b) => b.addEventListener("click", () => {
     const r = $(`input[name=jobType][value=${b.dataset.type}]`, form);
-    r.checked = true; renderScope();
+    r.checked = true; renderScope(); syncProperty();
     $("#start").scrollIntoView({ behavior: "smooth" });
     setTimeout(() => go(1), 500);
   }));
 
   /* ---------- the request: shaped for BuildOne (see INTAKE.md) ---------- */
-  const WORK_TYPE = { residential: "remodel", commercial: "renovation", historic: "restoration", civil: "new_construction", structural: "remodel", fabrication: "remodel" };
+  const WORK_TYPE = { residential: "remodel", commercial: "renovation", industrial: "renovation", historic: "restoration", civil: "new_construction", structural: "remodel", fabrication: "remodel" };
   const BUILDING = { residential: "residential", multifamily: "residential", commercial: "commercial", hospitality: "commercial", religious: "commercial", historic: "commercial", industrial: "industrial" };
   const val = (n) => (form[n]?.value || "").trim();
 
@@ -254,7 +258,7 @@
         name: `${val("company") || val("name").split(" ").slice(-1)[0] || "Website"} – ${LABEL[t]}`,
         jobType: t,
         workType: WORK_TYPE[t],
-        buildingType: BUILDING[val("propertyType")] || "residential",
+        buildingType: BUILDING[val("propertyType")] || "commercial",
         propertyType: val("propertyType"),
         scope,
         sizeSqft: sqft,
@@ -351,5 +355,5 @@
   // links from the service pages arrive as /?service=historic#start with that service picked
   const want = new URLSearchParams(location.search).get("service");
   if (SCOPE[want]) form.jobType.value = want;
-  renderScope(); showSize();
+  renderScope(); syncProperty(); showSize();
 })();

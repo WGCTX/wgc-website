@@ -1,6 +1,6 @@
 # Western General Contracting
 
-> Western General Contracting is a multidisciplinary general contractor based in El Paso, Texas. It handles commercial and residential construction, historic restoration, civil and underground utility work, structural construction, and custom fabrication.
+> Western General Contracting is a multidisciplinary general contractor based in El Paso, Texas. It focuses on commercial and industrial construction, with civil and underground utility work, structural construction, custom fabrication and historic restoration, and also takes on residential projects.
 
 - Phone: (915) 494-5074
 - Email: westerncontractingtx@gmail.com
@@ -9,20 +9,21 @@
 
 ## Services
 - [Commercial construction](https://thewesterngeneral.com/services/commercial-construction/): Commercial general contractor in El Paso and West Texas. Ground-up buildings, additions and facility work, scoped fully and priced before the first shovel.
+- [Industrial construction](https://thewesterngeneral.com/services/industrial-construction/): Industrial contractor in El Paso, TX for shops, warehouses and plant improvements: slabs, equipment pads, steel, roofing, utilities and in-house metalwork.
 - [Commercial remodeling and tenant improvements](https://thewesterngeneral.com/services/commercial-remodeling/): Commercial remodeling and tenant improvement contractor in El Paso, TX. Phased work in occupied buildings, code upgrades, new layouts and finishes.
-- [Whole-home renovation](https://thewesterngeneral.com/services/residential-remodeling/): Whole-home renovation contractor in El Paso, TX. Structural changes, new systems, kitchens, baths and outdoor living managed as one project.
-- [Home additions](https://thewesterngeneral.com/services/home-additions/): Home addition contractor in El Paso, TX. Room additions, second stories and extensions with foundations, roof tie-ins and permits handled together.
-- [Kitchen and bathroom remodeling](https://thewesterngeneral.com/services/kitchen-bathroom-remodeling/): Kitchen and bathroom remodeling in El Paso, TX with cabinets built in our own shop. Layout changes, waterproofing, plumbing and finishes in one contract.
-- [Historic building restoration](https://thewesterngeneral.com/services/historic-restoration/): Historic restoration contractor for El Paso and West Texas. Masonry, adobe, timber, windows and new systems, with original material kept where it can be.
-- [Hotel and hospitality renovation](https://thewesterngeneral.com/services/hotel-renovation/): Hotel renovation contractor serving El Paso and the Big Bend region. Guest rooms, lobbies, infrastructure and historic properties, phased around guests.
-- [Concrete foundations and flatwork](https://thewesterngeneral.com/services/concrete-foundations/): Concrete contractor in El Paso, TX for foundations, slabs, flatwork and retaining walls. Subgrade, reinforcing and hot-weather placement done in order.
 - [Structural steel, timber and framing](https://thewesterngeneral.com/services/structural-construction/): Structural contractor in El Paso, TX. Steel and timber framing, beam installation, wall openings and structural repairs built to engineered plans.
 - [Roofing systems](https://thewesterngeneral.com/services/roofing/): Commercial and metal roofing contractor in El Paso, TX. New roofs, maintenance and repairs for churches, businesses and homes, with drainage solved first.
+- [Hotel and hospitality renovation](https://thewesterngeneral.com/services/hotel-renovation/): Hotel renovation contractor serving El Paso and the Big Bend region. Guest rooms, lobbies, infrastructure and historic properties, phased around guests.
+- [Historic building restoration](https://thewesterngeneral.com/services/historic-restoration/): Historic restoration contractor for El Paso and West Texas. Masonry, adobe, timber, windows and new systems, with original material kept where it can be.
 - [Excavation and site work](https://thewesterngeneral.com/services/excavation-site-work/): Excavation and site preparation contractor in El Paso, TX. Clearing, grading, trenching, building pads and drainage with utility locates handled first.
 - [Underground utilities and sanitary sewer](https://thewesterngeneral.com/services/underground-utilities/): Underground utility and sanitary sewer contractor for El Paso and West Texas. Trenching, shoring, bedding, pipe, manholes and testing.
-- [Custom cabinetry and millwork](https://thewesterngeneral.com/services/custom-cabinetry/): Custom cabinet manufacturer in El Paso, TX. Kitchens, vanities, commercial casework and architectural millwork, cut on CNC and installed by our crew.
+- [Concrete foundations and flatwork](https://thewesterngeneral.com/services/concrete-foundations/): Concrete contractor in El Paso, TX for foundations, slabs, flatwork and retaining walls. Subgrade, reinforcing and hot-weather placement done in order.
 - [CNC manufacturing and metal fabrication](https://thewesterngeneral.com/services/cnc-fabrication/): CNC machining, routing and custom metal fabrication in El Paso, TX. Architectural components, brackets, panels and precision parts from drawings or samples.
+- [Custom cabinetry and millwork](https://thewesterngeneral.com/services/custom-cabinetry/): Custom cabinet manufacturer in El Paso, TX. Kitchens, vanities, commercial casework and architectural millwork, cut on CNC and installed by our crew.
 - [Preconstruction and construction management](https://thewesterngeneral.com/services/construction-management/): Preconstruction, estimating and construction project management in El Paso, TX. Takeoffs, schedules, cost control, RFIs and closeout on every job.
+- [Home additions](https://thewesterngeneral.com/services/home-additions/): Home addition contractor in El Paso, TX. Room additions, second stories and extensions with foundations, roof tie-ins and permits handled together.
+- [Whole-home renovation](https://thewesterngeneral.com/services/residential-remodeling/): Whole-home renovation contractor in El Paso, TX. Structural changes, new systems, kitchens, baths and outdoor living managed as one project.
+- [Kitchen and bathroom remodeling](https://thewesterngeneral.com/services/kitchen-bathroom-remodeling/): Kitchen and bathroom remodeling in El Paso, TX with cabinets built in our own shop. Layout changes, waterproofing, plumbing and finishes in one contract.
 
 ## Service areas
 - [El Paso, TX](https://thewesterngeneral.com/service-areas/el-paso-tx/): How WGC builds in El Paso, TX: city permits, historic districts, desert soils, summer storms and hard sun, and what each one means for your project.

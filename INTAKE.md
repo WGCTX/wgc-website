@@ -60,13 +60,13 @@ attaches their photos/plans to it. Nothing is stored by the website itself.
 | `client.name/phone/email/address` | `clients.name/phone/email/address` |
 | `project.name` | `projects.name` |
 | `project.addressLine` | `projects.address` (map flag via the Census geocoder, DECISIONS #65) |
-| `project.workType` | `projects.work_type` (`new_construction` \| `remodel` \| `renovation` \| `restoration`; website service lines map: residential/structural/fabrication → `remodel`, commercial → `renovation`, historic → `restoration`, civil → `new_construction`; the original is kept in `jobType`) |
+| `project.workType` | `projects.work_type` (`new_construction` \| `remodel` \| `renovation` \| `restoration`; website service lines map: residential/structural/fabrication → `remodel`, commercial/industrial → `renovation`, historic → `restoration`, civil → `new_construction`; the original is kept in `jobType`) |
 | `project.buildingType` | `projects.building_type` |
 | `project.description` | `projects.description` |
 | `project.status` | `projects.status = "lead"` |
 | timeline, budget, scope, size, contact pref | no column yet: put in `projects.description` / `events` until fields exist |
 
-Values: `jobType` residential · commercial · historic · civil · structural · fabrication. `propertyType` residential · commercial · multifamily · hospitality · industrial · religious · historic. `address.state` TX · NM.
+Values: `jobType` commercial · industrial · residential · historic · civil · structural · fabrication. `propertyType` residential · commercial · multifamily · hospitality · industrial · religious · historic. `address.state` TX · NM.
 `timeline` emergency · asap · 1-3mo · 3-6mo · planning. `budgetRange` under-25k · 25-100k · 100-500k · 500k-plus · unsure.
 
 `meta.firstTouch` is the first page of the visit and where the visitor came from. Store it with the lead: a Google or Bing

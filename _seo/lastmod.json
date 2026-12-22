@@ -1,42 +1,30 @@
 {
  "/services/commercial-construction/": {
-  "h": "f7be0fcca07a",
+  "h": "74068fa09040",
+  "d": "2026-12-22"
+ },
+ "/services/industrial-construction/": {
+  "h": "e76c5f9eedce",
   "d": "2026-12-22"
  },
  "/services/commercial-remodeling/": {
   "h": "634be9eaa153",
   "d": "2026-12-22"
  },
- "/services/residential-remodeling/": {
-  "h": "d9b75b6dae91",
+ "/services/structural-construction/": {
+  "h": "7556ca6b7d48",
   "d": "2026-12-22"
  },
- "/services/home-additions/": {
-  "h": "03e0ac44a143",
-  "d": "2026-12-22"
- },
- "/services/kitchen-bathroom-remodeling/": {
-  "h": "93a3fb5d1630",
-  "d": "2026-12-22"
- },
- "/services/historic-restoration/": {
-  "h": "a9800bee96a9",
+ "/services/roofing/": {
+  "h": "b5ffea47b20e",
   "d": "2026-12-22"
  },
  "/services/hotel-renovation/": {
   "h": "b45823f971a2",
   "d": "2026-12-22"
  },
- "/services/concrete-foundations/": {
-  "h": "ad7244018076",
-  "d": "2026-12-22"
- },
- "/services/structural-construction/": {
-  "h": "d8021e4339f3",
-  "d": "2026-12-22"
- },
- "/services/roofing/": {
-  "h": "23bf6956266b",
+ "/services/historic-restoration/": {
+  "h": "a9800bee96a9",
   "d": "2026-12-22"
  },
  "/services/excavation-site-work/": {
@@ -47,28 +35,44 @@
   "h": "c7089b452fdf",
   "d": "2026-12-22"
  },
- "/services/custom-cabinetry/": {
-  "h": "37017fc6e653",
+ "/services/concrete-foundations/": {
+  "h": "ad7244018076",
   "d": "2026-12-22"
  },
  "/services/cnc-fabrication/": {
   "h": "4ac0b0bb5727",
   "d": "2026-12-22"
  },
+ "/services/custom-cabinetry/": {
+  "h": "1bcbdddb0c4d",
+  "d": "2026-12-22"
+ },
  "/services/construction-management/": {
   "h": "ea16b707c386",
   "d": "2026-12-22"
  },
+ "/services/home-additions/": {
+  "h": "03e0ac44a143",
+  "d": "2026-12-22"
+ },
+ "/services/residential-remodeling/": {
+  "h": "0cda4f924138",
+  "d": "2026-12-22"
+ },
+ "/services/kitchen-bathroom-remodeling/": {
+  "h": "93a3fb5d1630",
+  "d": "2026-12-22"
+ },
  "/services/": {
-  "h": "f7e66992553a",
+  "h": "b6eb46af4ad5",
   "d": "2026-12-22"
  },
  "/service-areas/el-paso-tx/": {
-  "h": "4b78ca6485c9",
+  "h": "679847c841cd",
   "d": "2026-12-22"
  },
  "/service-areas/el-paso-county-tx/": {
-  "h": "e9cc59250264",
+  "h": "c13725b0065a",
   "d": "2026-12-22"
  },
  "/service-areas/alpine-marfa-fort-davis-tx/": {
@@ -80,7 +84,7 @@
   "d": "2026-12-22"
  },
  "/projects/": {
-  "h": "f483d124dd45",
+  "h": "b5572e59cb9b",
   "d": "2026-12-22"
  },
  "/guides/texas-historic-tax-credits/": {
@@ -112,7 +116,7 @@
   "d": "2026-12-22"
  },
  "/about/": {
-  "h": "a94d8ae8b5ae",
+  "h": "ac429a47b410",
   "d": "2026-12-22"
  },
  "/contact/": {
@@ -124,7 +128,7 @@
   "d": "2026-12-22"
  },
  "/": {
-  "h": "f100153e540a",
+  "h": "c91b26e402de",
   "d": "2026-12-22"
  }
 }

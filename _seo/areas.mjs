@@ -14,8 +14,8 @@ export const AREAS = [
     ["Older neighborhoods with their own rules", "El Paso has several locally designated historic districts, among them Sunset Heights, Magoffin and Manhattan Heights. Exterior work there is generally reviewed by the city before a permit is issued. Adobe, brick and rock walls in these areas also need compatible repair methods."],
     ["Permits and inspections", "The city's Planning & Inspections department handles plan review, permits and inspections, with an online portal for applications and status. The city has published its code set based on the 2021 International Codes. We confirm the current requirements for each address when we scope the job."],
   ],
-  services: ["commercial-construction", "commercial-remodeling", "home-additions", "residential-remodeling", "concrete-foundations", "roofing", "excavation-site-work", "custom-cabinetry"],
-  projects: ["residential-addition-el-paso", "residential-expansion-el-paso", "parish-metal-roofing"],
+  services: ["commercial-construction", "industrial-construction", "commercial-remodeling", "concrete-foundations", "structural-construction", "roofing", "excavation-site-work", "home-additions"],
+  projects: ["parish-metal-roofing", "residential-addition-el-paso", "residential-expansion-el-paso"],
   faq: [
     ["Is a general contractor licensed by the state in Texas?", "No. Texas has no statewide general contractor license. Electrical, plumbing and air-conditioning contractors are licensed by the state, and cities can require general contractors to register. Ask any contractor what applies to your job and for proof of insurance."],
     ["What part of El Paso do you cover?", "All of it, from the Upper Valley and Westside to Northeast, Central, East and Lower Valley, plus nearby communities in El Paso County."],
@@ -36,8 +36,8 @@ export const AREAS = [
     ["Anthony, Texas", "The town sits on the state line. Anthony, Texas and Anthony, New Mexico are separate municipalities in different states, with different codes, licensing and inspectors. This page covers the Texas side."],
     ["Water, sewer and septic", "Not every lot outside the city has public sewer. Before designing an addition or a commercial building, confirm which utility serves the property and whether an on-site septic system limits where you can build."],
   ],
-  services: ["home-additions", "excavation-site-work", "underground-utilities", "concrete-foundations", "commercial-construction", "roofing"],
-  projects: ["residential-expansion-el-paso", "sanitary-sewer-west-texas"],
+  services: ["commercial-construction", "industrial-construction", "excavation-site-work", "underground-utilities", "concrete-foundations", "home-additions"],
+  projects: ["sanitary-sewer-west-texas", "residential-expansion-el-paso"],
   faq: [
     ["Do I need a permit outside the El Paso city limits?", "Usually some form of approval applies, but the office is different. Horizon City, Socorro and Anthony have their own processes, and unincorporated areas deal with El Paso County. We confirm jurisdiction from the property address."],
     ["Can a home with a septic system add a bedroom?", "It may need the septic system reviewed first, because system size is tied to the house. Check before drawing plans, since the drain field also limits where an addition can go."],
