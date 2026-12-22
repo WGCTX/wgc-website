@@ -1751,14 +1751,18 @@ function start(host) {
   const el = renderer.domElement;
   let zoom = 1, zoomGoal = 1;
   const ZMIN = 0.45, ZMAX = 1.6;
-  let cutaway = false;
-  const zoomBy = (f) => { zoomGoal = Math.min(ZMAX, Math.max(exploring ? 0.18 : ZMIN, zoomGoal * f)); userAt = performance.now(); host.closest(".hero")?.classList.add("touched"); wake(); };
+  let cutaway = false; // true = roof lifted off ("Look inside")
+  const zMin = () => (cutaway ? 0.18 : exploring ? 0.32 : ZMIN); // with the roof on, stop before the camera goes through it
+  const zoomBy = (f) => { zoomGoal = Math.min(ZMAX, Math.max(zMin(), zoomGoal * f)); userAt = performance.now(); host.closest(".hero")?.classList.add("touched"); wake(); };
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoomBy(+b.dataset.zoom > 0 ? 0.8 : 1.25)));
   // Explore mode: like a game controller toggle. On: the scroll wheel zooms and a finger drags freely.
   // Off: scrolling moves the page (Ctrl/⌘ + scroll, pinch and the +/− buttons still zoom).
-  let exploring = false; // (cutaway: the roof is lifted off while exploring, so you can look inside)
+  let exploring = false; // the roof stays on; "Look inside" lifts it off
   const exBtn = document.getElementById("explore"), heroEl = host.closest(".hero");
-  const setExplore = (on) => { exploring = on; cutaway = on; for (const q of parts) if (q.cut) q.doneKey = ""; zoomGoal = Math.max(zoomGoal, on ? 0.2 : ZMIN); wake(); exBtn?.setAttribute("aria-pressed", String(on)); heroEl?.classList.toggle("exploring", on); if (on) heroEl?.classList.add("touched"); };
+  const inBtn = document.getElementById("inside");
+  const setInside = (on) => { cutaway = on; for (const q of parts) if (q.cut) q.doneKey = ""; zoomGoal = Math.max(zoomGoal, zMin()); wake(); if (inBtn) { inBtn.setAttribute("aria-pressed", String(on)); inBtn.textContent = on ? "Put roof back" : "Look inside"; } };
+  inBtn?.addEventListener("click", () => setInside(!cutaway));
+  const setExplore = (on) => { exploring = on; setInside(false); exBtn?.setAttribute("aria-pressed", String(on)); heroEl?.classList.toggle("exploring", on); if (on) heroEl?.classList.add("touched"); };
   exBtn?.addEventListener("click", () => setExplore(!exploring));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && exploring) setExplore(false); });
   el.addEventListener("wheel", (e) => { if (!exploring && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0025)); }, { passive: false });
@@ -1773,7 +1777,7 @@ function start(host) {
   });
   el.addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2 && pinch0) { zoomGoal = Math.min(ZMAX, Math.max(exploring ? 0.18 : ZMIN, pinchZoom * pinch0 / spread())); userAt = performance.now(); wake(); return; }
+    if (touches.size === 2 && pinch0) { zoomGoal = Math.min(ZMAX, Math.max(zMin(), pinchZoom * pinch0 / spread())); userAt = performance.now(); wake(); return; }
     if (!dragging) return;
     az -= (e.clientX - lastX) * 0.007;
     pol = Math.min(1.36, Math.max(0.6, pol - (e.clientY - lastY) * 0.004));
