@@ -44,6 +44,17 @@ function start(host) {
   const camera = new THREE.PerspectiveCamera(30, 1, 8, 4000);
 
   /* ---------- light: sky reflections, sun, fill ---------- */
+  // mood: 0 = day, 1 = night. Every light is set from here, so the whole scene can change light at once
+  const day = { env: 0.75, bg: 0.85, fog: new THREE.Color(0xb9c2ca) }, night = { fog: new THREE.Color(0x0d1016), sun: new THREE.Color(0x8fb0e6) }, sunDay = new THREE.Color(0xfff0da);
+  let mood = 0;
+  const setMood = (m) => {
+    mood = m;
+    const mix = (a, b) => a + (b - a) * m;
+    scene.environmentIntensity = mix(day.env, 0.13); scene.backgroundIntensity = mix(day.bg, 0.02);
+    scene.fog.color.lerpColors(day.fog, night.fog, m);
+    sun.intensity = mix(3.1, 0.55); sun.color.lerpColors(sunDay, night.sun, m);
+    hemi.intensity = mix(0.55, 0.2); rim.intensity = mix(0.5, 1.1);
+  };
   { // a small sky made on the fly gives steel and glass something real to reflect
     const env = new THREE.Scene();
     const sky = new THREE.SphereGeometry(50, 48, 24);
@@ -68,7 +79,7 @@ function start(host) {
       const g = new THREE.PMREMGenerator(renderer);
       const old = scene.environment;
       scene.environment = g.fromEquirectangular(t).texture;
-      scene.environmentIntensity = 0.6;
+      day.env = 0.6;
       // put the sun where it is in the photo (so shadows agree with the reflections) and haze the horizon in its color
       const { data, width: w, height: h } = t.image, half = data instanceof Uint16Array, val = (i) => (half ? THREE.DataUtils.fromHalfFloat(data[i]) : data[i]);
       let best = 0, bi = 0;
@@ -78,14 +89,15 @@ function start(host) {
       const hz = Math.floor(h * 0.47), c = new THREE.Color(); let n = 0, cr = 0, cg = 0, cb = 0;
       for (let i = 0; i < w; i += 8) { const k = (hz * w + i) * 4; cr += val(k); cg += val(k + 1); cb += val(k + 2); n++; }
       c.setRGB(cr / n, cg / n, cb / n, THREE.LinearSRGBColorSpace); const m = Math.max(c.r, c.g, c.b); c.multiplyScalar(0.78 / m);
-      scene.fog.color.copy(c);
+      day.fog.copy(c);
       t.mapping = THREE.EquirectangularReflectionMapping;
-      scene.background = t; scene.backgroundIntensity = 0.85;
+      scene.background = t; day.bg = 0.85; setMood(mood);
       old?.dispose(); g.dispose();
       wake();
     });
   }
-  scene.add(new THREE.HemisphereLight(0xeef2f6, 0x1d2024, 0.55));
+  const hemi = new THREE.HemisphereLight(0xeef2f6, 0x1d2024, 0.55);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0da, 3.1);
   sun.position.set(130, 190, 110);
   sun.castShadow = true;
@@ -1812,6 +1824,9 @@ function start(host) {
   };
   // resolution: sharp on every screen, but capped in total pixels so big or high-DPI screens stay smooth
   let quality = 1, shift = 0;
+  let lift = 0, offX = 0, offY = 0; // where the building sits on the screen: to the right of the opening words, or centred above a caption
+  let view = null;
+  const frameUp = () => { const w = host.clientWidth, h = host.clientHeight; camera.setViewOffset(w, h, -w * offX, h * offY, w, h); camera.updateProjectionMatrix(); };
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
@@ -1825,8 +1840,9 @@ function start(host) {
     const tall = w / h < 0.62;
     camera.fov = tall ? 2 * Math.atan(Math.tan(Math.PI / 12) * 0.8 / (w / h)) * 180 / Math.PI : 30;
     shift = w > 900 && w / h > 1.25 ? 0.19 : 0;
-    if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else if (tall) camera.setViewOffset(w, h, 0, h * 0.2, w, h); else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
+    lift = tall ? 0.2 : 0;
+    offX = view?.mid ? 0 : shift; offY = view?.mid ? Math.max(lift, 0.1) : lift;
+    frameUp();
   };
   // only rebuild the drawing surface when the box really changes size (iPhone fires resizes while scrolling)
   let lastW = 0, lastH = 0;
@@ -1963,8 +1979,10 @@ function start(host) {
   setQuality(HQ);
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
-     { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off. */
-  let view = null, drift = 0, polBack = null;
+     { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
+     live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
+     window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
+  let drift = 0, polBack = null, liveFor = 0;
   const setView = (v) => {
     const was = covered; covered = !!(v && v.off);
     if (covered) return;
@@ -1995,10 +2013,14 @@ function start(host) {
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     const lit = stage >= 6 ? 1 : 0;
     mat.glass.emissiveIntensity = damp(mat.glass.emissiveIntensity, lit * 0.5, 2.5, dt);
-    mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 : 0, 2.5, dt);
-    glowLight.intensity = damp(glowLight.intensity, lit * 140, 2.5, dt);
+    mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 + mood * 2 : 0, 2.5, dt);
+    // after dark, before the building has its own lights, the same lamp works as the crew's floodlight inside the frame
+    const flood = mood > 0.3 && stage < 5;
+    glowLight.position.set(0, flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
+    glowLight.intensity = damp(glowLight.intensity, flood ? 2600 * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
 
-    const [m, ty] = FRAME[Math.min(stage, 6)], pace = view ? 2.6 : 0.7;
+    const [m, ty] = FRAME[Math.min(stage, 6)], pace = !view ? 0.7 : view.live ? Math.min(9, 2.4 + (liveFor += dt) * 5) : 2.6;
+    if (!view?.live) liveFor = 0;
     rMul = damp(rMul, view ? view.r : m, pace, dt);
     if (view) tGoal.set(view.t[0], view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
     target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
@@ -2011,6 +2033,10 @@ function start(host) {
       az += spin * dt;
     }
     const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345;
+    const moodGoal = view?.mood || 0;
+    if (mood !== moodGoal) setMood(Math.abs(mood - moodGoal) < 0.002 ? moodGoal : damp(mood, moodGoal, 7, dt));
+    const gx = view?.mid ? 0 : shift * (1 - (window.wgcLeave || 0)), gy = view?.mid ? Math.max(lift, 0.1) : lift;
+    if (Math.abs(gx - offX) + Math.abs(gy - offY) > 2e-4) { offX = damp(offX, gx, view ? 4 : 9, dt); offY = damp(offY, gy, 4, dt); frameUp(); }
     zoom = damp(zoom, view ? 1 : zoomGoal, view ? 2.6 : 6, dt);
     const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));

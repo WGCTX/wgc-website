@@ -23,8 +23,6 @@
      t: the point it looks at (feet; the street is +z, the building spans x ±42, z ±27, roof at 28)
      r: distance (1 = the opening view), az: direction, pol: height (1.5 = eye level, 0.6 = from above) */
   const VIEW = {
-    trench: { stage: 0, t: [-34, 3, 72], r: 0.36, az: 0.62, pol: 1.2 },
-    steel: { stage: 2, t: [-4, 20, 0], r: 0.62, az: 0.85, pol: 1.3 },
     inside: { stage: 6, t: [6, 16, -2], r: 0.34, az: 0.5, pol: 0.84, cut: true },
     columns: { stage: 6, t: [0, 15, 24], r: 0.42, az: -0.5, pol: 1.45, drift: 0.02 },
     whole: { stage: 6, t: [0, 10, 14], r: 0.92, az: 0.9, pol: 1.12, drift: 0.05 },
@@ -35,7 +33,7 @@
     { stage: 0, t: [0, 0, 10], r: 0.62, az: 0.1, pol: 0.62 }, { stage: 0, t: [-34, 3, 72], r: 0.4, az: 0.5, pol: 1.15 },
     { stage: 1, t: [0, 2, 4], r: 0.6, az: 0.75, pol: 1.05 }, { stage: 2, t: [0, 14, 0], r: 0.68, az: 1.0, pol: 1.25 },
     { stage: 3, t: [0, 20, 0], r: 0.6, az: 1.25, pol: 1.05 }, { stage: 4, t: [0, 14, 6], r: 0.66, az: 0.95, pol: 1.25 },
-    { stage: 5, t: [0, 14, 22], r: 0.42, az: 0.45, pol: 1.38 }, { stage: 5, t: [4, 16, -2], r: 0.36, az: 0.3, pol: 0.86, cut: true },
+    { stage: 5, t: [0, 14, 22], r: 0.52, az: 0.45, pol: 1.38 }, { stage: 5, t: [4, 16, -2], r: 0.36, az: 0.3, pol: 0.86, cut: true },
     { stage: 6, t: [0, 11, 16], r: 0.8, az: 0.05, pol: 1.3 },
   ];
   const windows = []; // sections the 3D shows through: { el, view() }
@@ -56,23 +54,26 @@
     });
   };
 
-  /* ---------- chapters: the screen holds still while words and camera change together ---------- */
-  const chapters = (box) => {
+  /* ---------- chapters: the building stays in the middle and the scroll itself turns it ----------
+     Each chapter: hold, then turn towards the next one. Near the end of the turn the light and the building change
+     together; the old caption lifts away, there is a short beat with none, and the new one settles in. */
+  const TURN = 0.4, SWAP = 0.84; // where in a chapter the turn starts, and where the change happens
+  const mix = (a, b, k) => a + (b - a) * k;
+  const chapters = (box, views) => {
     const items = [...box.children], n = items.length, pin = make("pin"), hold = make("hold"), marks = make("marks");
     own([box, ...items]); box.classList.add("chapters");
     pin.style.setProperty("--n", n); marks.setAttribute("aria-hidden", "true");
     box.before(pin); pin.append(hold); hold.append(box, marks);
     items.forEach(() => marks.append(make("mark", "i")));
-    const st = { now: 0 };
+    let at = 0;
     scene(pin, (r, vh) => {
-      const at = clamp(-r.top / Math.max(1, r.height - vh)) * n, now = Math.min(n - 1, Math.floor(at));
-      st.now = now;
+      at = clamp(-r.top / Math.max(1, r.height - vh)) * n;
       items.forEach((c, i) => {
         // first one is there on arrival, last one stays until the section leaves
-        const come = i === 0 ? clamp((vh * 0.55 - r.top) / (vh * 0.4)) : clamp((at - i) / 0.24), go = i === n - 1 ? 0 : clamp((at - i - 0.8) / 0.2);
+        const come = i === 0 ? clamp((vh * 0.4 - r.top) / (vh * 0.3)) : clamp((at - i - 0.03) / 0.1), go = i === n - 1 ? 0 : clamp((at - i - SWAP) / 0.1);
         const o = soft(come) * (1 - soft(go));
         c.style.setProperty("--o", o.toFixed(3)); c.style.setProperty("--v", o > 0.01 ? "visible" : "hidden");
-        c.style.setProperty("--z", `${(-420 * (1 - soft(come)) + 260 * soft(go)).toFixed(1)}px`);
+        c.style.setProperty("--y", `${(18 * (1 - soft(come)) - 14 * soft(go)).toFixed(1)}px`);
         marks.children[i].style.setProperty("--f", clamp(at - i).toFixed(3));
       });
     });
@@ -80,13 +81,23 @@
     items.forEach((c, i) => c.addEventListener("focus", () => {
       if (!c.matches(":focus-visible")) return;
       const r = pin.getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.5) / n), behavior: "instant" });
+      scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.25) / n), behavior: "instant" });
     }));
-    return st;
+    return () => { // the camera for this exact scroll position
+      const i = Math.min(n - 1, Math.floor(at)), f = at - i, A = views[i], B = views[Math.min(n - 1, i + 1)], last = i === n - 1, k = last ? 0 : soft(clamp((f - TURN) / (1 - TURN)));
+      const now = f > SWAP ? B : A, sway = (A.sway || 0) * (last ? f : (Math.min(f, TURN) / TURN) * (1 - k)); // never quite still
+      return { stage: now.stage, cut: now.cut, t: A.t.map((v, j) => mix(v, B.t[j], k)), r: mix(A.r, B.r, k), pol: mix(A.pol, B.pol, k),
+        az: mix(A.az, B.az, k) + sway, mood: mix(A.mood || 0, B.mood || 0, soft(clamp((f - SWAP + 0.05) / 0.1))), mid: true, live: true };
+    };
   };
 
+  // three divisions: one continuous turn around the site, from daylight on the trench, to steel at night, to the finished rooms
   const divs = $(".divisions");
-  if (divs) { const st = chapters(divs), V = [VIEW.trench, VIEW.steel, VIEW.inside]; look("#divisions", () => V[st.now]); }
+  if (divs) look("#divisions", chapters(divs, [
+    { stage: 0, t: [-34, 3, 72], r: 0.4, az: 0.3, pol: 1.16, sway: 0.25 },
+    { stage: 2, t: [0, 13, 0], r: 0.66, az: 1.85, pol: 1.3, sway: 0.2, mood: 1 },
+    { stage: 6, t: [2, 14, 0], r: 0.5, az: 2.6, pol: 0.8, sway: 0.4, cut: true },
+  ]));
 
   // the service sheets swing in, each on its own arc
   const deck = $(".services");
@@ -108,7 +119,7 @@
   look("#why", VIEW.columns);
 
   const pm = $(".pm");
-  if (pm) { const st = chapters(pm); look("#management", () => JOB[st.now]); }
+  if (pm) look("#management", chapters(pm, JOB));
 
   once($(".industries"), $$(".ind"), 80, { x: -38 });
   look("#industries", VIEW.whole);
@@ -165,6 +176,11 @@
 
   /* ---------- tell the 3D what to show: the section with the most of the screen decides ---------- */
   const hero = $(".hero");
+  // leaving the opening screen: the words drift off at their own speeds while the building moves to the middle
+  scene(hero, (r, vh) => {
+    const g = innerWidth > 640 ? clamp(-r.top / vh) : 0;
+    window.wgcLeave = soft(g); hero.style.setProperty("--g", g.toFixed(4));
+  });
   let sent = "", stage;
   const point = (rects, vh) => {
     const seen = (r) => Math.max(0, Math.min(vh, r.bottom) - Math.max(0, r.top));
@@ -172,8 +188,8 @@
     windows.forEach((x, i) => { const s = seen(rects[i + 1]); if (s > best) { best = s; w = x; } });
     let v = null;
     if (best < 2) v = { off: true, key: "off" }; // a solid section covers the screen
-    else if (w) { const s = w.view(); v = { ...s, key: w.el.id + s.stage + s.az, finished: true }; }
-    const key = v ? v.key : "hero";
+    else if (w) { const s = w.view(); v = { ...s, key: w.el.id + s.stage + (s.live ? "" : s.az), finished: true }; }
+    const key = v ? v.key + (v.live ? v.az.toFixed(4) + v.r.toFixed(4) + v.mood : "") : "hero";
     if (key === sent) return;
     sent = key; window.wgcView = v;
     if (!v?.off) { const n = v ? v.stage : null; if (n !== stage) { stage = n; document.dispatchEvent(new CustomEvent("wgc:scene", { detail: n })); } }
