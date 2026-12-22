@@ -477,8 +477,9 @@ function start(host) {
         for (const sg of [-1, 1]) for (let k = -10; k <= 10; k++) { const e = k / 10, o = sg * gauge / 2 + e * wd / 2, x = Math.floor((p.x - t.z * o) / SX * N), y = Math.floor((p.z + t.x * o) / SZ * N); if (x < 1 || y < 1 || x > N - 2 || y > N - 2) continue;
           const j = y * N + x, edge = Math.min(1, (1 - Math.abs(e)) * 3.5), bar = ((s / lug + Math.abs(e) * 0.5) % 1) < 0.5 ? 1 : 0.45; H[j] = Math.min(H[j], -edge * bar); A[j] = Math.max(A[j], edge * (0.35 + 0.45 * bar)); } }
     };
-    for (const q of [[[-74, 96], [-40, 92], [0, 98], [40, 90], [74, 97]], [[-74, 74], [-30, 66], [10, 60], [44, 70], [74, 62]], [[60, 108], [56, 70], [54, 30], [58, -10], [52, -48]], [[-56, 108], [-58, 60], [-54, 10], [-58, -48]], [[-20, 110], [-14, 84], [8, 64], [38, 48], [60, 40]], [[-70, -40], [-20, -42], [30, -38], [72, -44]]]) rut(q, 6.6, 1.5, 0.9);
-    rut([[-37, 110], [-38, 98], [-36, 84], [-40, 70], [-44, 46]], 6.8, 2.1, 0.62);
+    for (const q of [[[-16, 111], [-12, 92], [8, 78], [40, 72], [74, 76]], [[-14, 111], [-8, 86], [14, 68], [44, 64], [74, 66]], [[74, 98], [40, 92], [10, 98], [-12, 110]], [[-13, 111], [-18, 86], [-19, 56], [-18, 34]],
+      [[-56, 42], [-54, 10], [-58, -48]], [[-70, -40], [-20, -42], [30, -38], [72, -44]], [[-51, 111], [-47, 107], [-51, 100], [-62, 96], [-74, 97]]]) rut(q, 6.6, 1.5, 0.9);
+    rut([[-74, 74], [-60, 74], [-46, 74]], 6.8, 2.1, 0.62);
     const px = new Uint8Array(N * N * 4), nm = new Uint8Array(N * N * 4), k = 2.2;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const j = y * N + x, i = j * 4, dx = (H[y * N + Math.min(N - 1, x + 1)] - H[y * N + Math.max(0, x - 1)]) * k, dy = (H[Math.min(N - 1, y + 1) * N + x] - H[Math.max(0, y - 1) * N + x]) * k, l = Math.hypot(dx, dy, 1);
       px[i] = 74; px[i + 1] = 49; px[i + 2] = 34; px[i + 3] = Math.min(255, A[j] * 175 + Math.min(70, Math.hypot(dx, dy) * 45)); nm[i] = 127 - dx / l * 127; nm[i + 1] = 127 + dy / l * 127; nm[i + 2] = 127 + 127 / l; nm[i + 3] = 255; }
@@ -527,9 +528,9 @@ function start(host) {
   { // WGC job sign facing the street
     const p = part(0, { until: 6, from: "rise", dur: 0.8, par: true });
     p.unit(() => {
-      p.b(mat.lumber).box(0.6, 10, 0.6, -10, 4.4, 108).box(0.6, 10, 0.6, 10, 4.4, 108);
-      p.add(mesh(new THREE.PlaneGeometry(22, 11), mat.sign, 0, 7.4, 108.35));
-      p.b(mat.band).box(22.4, 11.4, 0.3, 0, 7.4, 108.1);
+      p.b(mat.lumber).box(0.6, 10, 0.6, 40, 4.4, 49.2).box(0.6, 10, 0.6, 60, 4.4, 49.2);
+      p.add(mesh(new THREE.PlaneGeometry(22, 11), mat.sign, 50, 7.4, 49.55));
+      p.b(mat.band).box(22.4, 11.4, 0.3, 50, 7.4, 49.3);
     });
     p.done();
   }
@@ -793,19 +794,19 @@ function start(host) {
   // excavator drives in from the street; its boom digs
   let boom = null, excavator = null;
   {
-    const p = part(0, { until: 2, from: "slide", off: [0, 0, 45], dur: 2.2, label: "Excavator mobilizing" });
+    const p = part(0, { until: 2, from: "slide", off: [-45, 0, 0], dur: 2.2, label: "Excavator mobilizing" });
     const made = makeExcavator(), ex = made.ex; boom = made.boom;
     ex.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    ex.position.set(-37, -0.5, 82); ex.rotation.y = 0.35;
+    ex.position.set(-46.4, -0.5, 74); ex.rotation.y = Math.PI / 2; // tracks stop 7 ft short of the trench
     excavator = p.add(ex, { keepShadow: true });
     p.done();
   }
-  { // trench dug toward the building, spoil piled alongside
+  { // trench dug toward the building, spoil piled on the far side from the excavator
     const p = part(0, { until: 2, from: "growz", dur: 3, label: "Digging the utility trench" });
     p.b(mat.soilDark).box(4, 0.12, 78, -30, -0.44, 66);
     for (let z = 102; z > Z + 4; z -= 7) {
-      const s = mesh(heapGeo(2.4, z), mat.soil, -35.6 + Math.sin(z) * 0.6, -0.5, z);
-      s.scale.set(1.35, 0.85 + 0.2 * Math.sin(z * 3), 1.9); p.pause(0.24); p.add(s, { mode: "pop", dur: 0.5 });
+      const s = mesh(heapGeo(2.4, z), mat.soil, -24.8 + Math.sin(z) * 0.4, -0.5, z);
+      s.scale.set(1.1, 0.85 + 0.2 * Math.sin(z * 3), 1.9); p.pause(0.24); p.add(s, { mode: "pop", dur: 0.5 });
     }
     p.done();
   }
@@ -1432,9 +1433,9 @@ function start(host) {
     worker(p, [-X - 9, -0.4, Z + 10], 2.4, "look");
     p.c(mat.steelDark).rod([-X - 7.5, -0.5, Z + 8.5], [-X - 7.6, 4.6, Z + 8.6], 0.08).rod([-X - 8.4, -0.5, Z + 9.2], [-X - 7.6, 4.6, Z + 8.6], 0.08).rod([-X - 6.9, -0.5, Z + 9.4], [-X - 7.6, 4.6, Z + 8.6], 0.08);
     p.b(mat.yellow).box(0.8, 0.7, 0.8, -X - 7.6, 5, Z + 8.6);
-    worker(p, [-32.5, -0.4, 58], Math.PI / 2, "shovel");
-    worker(p, [-32.5, -0.4, 72], Math.PI / 2, "shovel");
-    worker(p, [-26, -0.4, 50], 0, "walk", { walk: [-26, 92], speed: 3 });
+    worker(p, [-33.4, -0.4, 52], Math.PI / 2, "shovel");
+    worker(p, [-33.4, -0.4, 60], Math.PI / 2, "shovel");
+    worker(p, [-18, -0.4, 50], 0, "walk", { walk: [-18, 92], speed: 3 });
     p.done(); }
   { const p = crewPart(1, 2);
     worker(p, [-22, 0, -8], 0.4, "bend"); worker(p, [-6, 0, 10], 2.6, "bend"); worker(p, [14, 0, -4], -1.2, "bend"); worker(p, [30, 0, 12], 3.6, "bend");
@@ -1503,12 +1504,23 @@ function start(host) {
   };
   const P0 = [0, 0], P1 = [0, 0], P2 = [0, 0];
   const turnTo = (o, a, k) => { if (o.userData.h == null) o.userData.h = a; o.userData.h += Math.atan2(Math.sin(a - o.userData.h), Math.cos(a - o.userData.h)) * k; o.rotation.y = o.userData.h; };
+  // feet that vehicle o is in front of m, if both are in one lane heading the same way (0 = not in front)
+  const aheadOf = (m, o) => {
+    const h = m.obj.rotation.y, dx = o.obj.position.x - m.obj.position.x, dz = o.obj.position.z - m.obj.position.z;
+    return Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) < 6 && Math.cos(o.obj.rotation.y - h) > 0.7 ? Math.max(0, dx * Math.sin(h) + dz * Math.cos(h)) : 0;
+  };
   function moversTick(dt) {
     for (const m of movers) {
       if (m.g && !m.g.visible) continue;
       if (m.wait > 0) m.wait -= dt;
       else {
-        const prev = m.s; m.s += m.v * dt * m.dir;
+        let go = m.dir;
+        if (m.mode === "loop") { const mi = movers.indexOf(m); movers.forEach((o, oi) => {
+          if (o === m || o.mode !== "loop" || (o.g && !o.g.visible)) return;
+          const a = aheadOf(m, o);
+          if (a > 0 && !(aheadOf(o, m) > 0 && mi < oi)) go = Math.min(go, Math.max(0, (a - (o.trailer ? 54 : 14) - 26) / 40)); // side by side: the first one goes
+        }); }
+        const prev = m.s; m.s += m.v * dt * go;
         for (const [ss, sec] of m.stopS) if ((prev - ss) * (m.s - ss) < 0 || (prev !== ss && m.s === ss)) { m.s = ss; m.wait = sec; break; }
         if (m.s > m.R.L) { if (m.mode === "loop") m.s -= m.R.L; else { m.s = m.R.L; m.dir = -1; m.wait = m.endWait; } }
         if (m.s < 0) { m.s = 0; m.dir = 1; m.wait = m.endWait; }
@@ -1542,7 +1554,7 @@ function start(host) {
   }
   { // 01-02: dump truck hauling spoil away from the excavator
     const p = part(0, { until: 2, at: 0, dur: 0.5 });
-    drive(p, makeDump(), [[-700, ROAD.e], [-48, ROAD.e], [-42, 104], [-16, 104], [-8, ROAD.w], [-700, ROAD.w]], 30, { stops: [[-18, 104, 7]], s0: 560 });
+    drive(p, makeDump(), [[-700, ROAD.e], [-62, ROAD.e], [-51, 119], [-47, 109], [-51, 100], [-62, 96], [-76, 97], [-90, 106], [-102, 121], [-118, ROAD.w], [-700, ROAD.w]], 30, { stops: [[-66, 96, 7]], s0: 560 });
     p.done();
   }
   let drum = null;
