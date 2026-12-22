@@ -257,11 +257,11 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .why-card span{color:var(--muted);font-size:15px}
 
 /* preconstruction & PM */
-.pm{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
-.pm div{padding:22px 22px 22px 0;border-bottom:1px solid #d9dad7}
-.pm b{display:block;font:700 21px var(--display);text-transform:uppercase;margin-bottom:4px;color:var(--ink)}
+.pm{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--line)}
+.pm div{padding:22px 22px 22px 0;border-bottom:1px solid var(--line)}
+.pm b{display:block;font:700 21px var(--display);text-transform:uppercase;margin-bottom:4px}
 .pm b::before{content:"";display:inline-block;width:8px;height:8px;background:var(--orange);margin-right:10px;vertical-align:middle}
-.pm span{color:var(--ink-muted);font-size:15px}
+.pm span{color:var(--muted);font-size:15px}
 
 /* industries */
 .industries{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
@@ -470,44 +470,59 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 @media (max-width:640px){.poster img{height:60svh;min-height:360px;z-index:0}}
 .site3d.no-webgl{background:none}
 
-/* ---------- scenes: one animation per kind of information (scenes.js adds .fx; without it the plain layout stays) ---------- */
+/* ---------- scenes: the 3D building stays behind the page and the camera follows what you read
+   (scenes.js adds .fx; without it the plain layout stays) ---------- */
 .fx .section{overflow:clip}
-.ln{fill:none;stroke-dasharray:1;stroke-linecap:round;stroke-linejoin:round}
+.fx .site3d{position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-2}
+/* dark sections are windows onto the 3D; the shade keeps the words easy to read */
+.fx .section.dark{border:0;background:linear-gradient(90deg,rgba(20,22,24,.9),rgba(20,22,24,.62))}
+.fx #divisions,.fx #management{background:linear-gradient(90deg,rgba(20,22,24,.94) 0%,rgba(20,22,24,.74) 32%,rgba(20,22,24,0) 62%)}
+.fx #why{background:rgba(20,22,24,.5)}
+.fx #industries{background:linear-gradient(180deg,rgba(20,22,24,0),rgba(20,22,24,.55) 220px)}
+/* the opening screen ends dark: carry that shade over the edge and let it clear */
+.fx #divisions::before{content:"";position:absolute;inset:0 0 auto;height:260px;background:linear-gradient(180deg,rgba(20,22,24,.96),rgba(20,22,24,0));pointer-events:none}
+.fx #divisions>.wrap{position:relative}
+.fx #divisions .stats{width:fit-content;padding:26px 34px;border-radius:var(--r);background:rgba(24,27,30,.86);border:1px solid rgba(255,255,255,.1)}
+.fx #about{background:linear-gradient(90deg,rgba(20,22,24,.92) 0%,rgba(20,22,24,.8) 48%,rgba(20,22,24,.4))}
+.fx #start,.fx #faq{background:rgba(20,22,24,.84)}
+.fx .section.light,.fx .footer{position:relative;box-shadow:0 0 90px rgba(0,0,0,.55)}
+.fx .dark .sub,.fx .dark .stats dd{color:#c9cdd1}
 
-/* 1. divisions: held still, each one draws itself */
-.fx .art{display:none}
+/* everything arrives out of the depth of the scene */
+.fx .reveal{transform:perspective(1200px) translateZ(-170px);transition:opacity 1s var(--ease),transform 1.1s var(--ease)}
+.fx .reveal.in{transform:none}
+.fx .rise{opacity:0;transform:perspective(1200px) translateZ(-300px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-origin:50% 100%}
+.fx .rise.play{opacity:1;transform:none;transition:opacity .9s var(--wait,0ms) var(--ease),transform 1.1s var(--wait,0ms) var(--ease)}
+
+/* chapters: the screen holds still, the words cross-fade in depth, the camera flies */
 @media (min-height:560px){
-  .fx .pin{position:relative;height:330vh}
-  .fx .hold{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center}
-  .fx .pin .divisions{display:block;position:relative;flex:1}
-  .fx .pin .div-card{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:40px;align-items:center;background:none;border:0;border-radius:0;padding:80px 0 40px;overflow:visible;transform:none;visibility:hidden;opacity:0;transition:opacity .35s var(--ease),visibility 0s .35s}
-  .fx .pin .div-card.now{visibility:visible;opacity:1;transition:opacity .45s .1s var(--ease),visibility 0s}
-  .fx .pin .div-card::before{display:none}
-  .fx .div-text{position:relative;transform:translateY(26px);transition:transform .7s var(--ease)}
-  .fx .now .div-text{transform:none}
-  .fx .past .div-text{transform:translateY(-26px)}
-  .fx .pin .div-text>svg{display:none}
-  .fx .pin .div-num{position:static;display:block;font-size:26px;color:var(--orange);margin-bottom:10px}
-  .fx .pin .div-card h3{font-size:clamp(48px,6.4vw,92px)}
-  .fx .pin .div-card p{font-size:19px;max-width:32ch;color:#c4c9ce;margin-top:18px}
-  .fx .pin .art{display:block;width:100%;height:auto;max-height:70vh;margin:0;overflow:visible;stroke:var(--steel);stroke-width:3}
-  .art .ln{stroke-dashoffset:calc(1 - clamp(0,(var(--d,0)*1.45 - var(--i,0)*.17)*2.6,1))}
-  .art .ln.on{stroke-dasharray:none;stroke-dashoffset:0}
-  .art .thin{stroke-width:1.6;opacity:.75}.art .hot{stroke:var(--orange)}.art .fat{stroke-width:8}
-  .art .hoist{transform:translateY(calc((1 - clamp(0,(var(--d,0) - .35)*1.7,1))*-210px + 40px));opacity:clamp(0,(var(--d,0) - .3)*9,1)}
-  .art .pipe{transform:translateX(calc((1 - clamp(0,(var(--d,0) - .3)*1.9,1))*-330px));opacity:clamp(0,(var(--d,0) - .28)*9,1)}
-  .art .dig{transform-box:view-box;transform-origin:130px 108px;transform:rotate(calc(clamp(0,(var(--d,0) - .55)*2.3,1)*-9deg))}
-  .art .gantry{transform:translateX(calc(clamp(0,(var(--d,0) - .2)*1.35,1)*360px))}
-  .fx .marks{display:flex;gap:10px;padding:0 0 34px}
-  .fx .mark{flex:1;height:3px;background:var(--line);position:relative}
+  .fx .pin{position:relative;height:calc(var(--n,3)*95vh + 60vh)}
+  .fx .hold{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column}
+  .fx .chapters{display:block;position:relative;flex:1;border:0;perspective:1100px}
+  .fx .chapters>*{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:90px 0 30px;max-width:none;background:none;border:0;border-radius:0;overflow:visible;will-change:transform,opacity;
+    opacity:var(--o,0);transform:translateZ(var(--z,0px));visibility:var(--v,hidden);transition:none}
+  .fx .chapters>*:hover{transform:translateZ(var(--z,0px))}
+  .fx .chapters>*::before{display:none}
+  .fx .chapters>*>*{text-shadow:0 2px 24px rgba(20,22,24,.75)}
+  .fx .div-card>svg{display:none}
+  .fx .div-card .div-num{position:static;font-size:26px;color:var(--orange);margin-bottom:10px}
+  .fx .div-card h3{font-size:clamp(48px,7vw,104px)}
+  .fx .div-card p{font-size:19px;line-height:1.55;max-width:32ch;color:#d5d9dd;margin-top:18px}
+  .fx .pm.chapters b{font-size:clamp(42px,5.6vw,84px);line-height:1;margin:0}
+  .fx .pm.chapters b::before{display:none}
+  .fx .pm.chapters span{font-size:20px;line-height:1.5;max-width:30ch;color:#d5d9dd;margin-top:18px}
+  .fx .marks{display:flex;gap:8px;padding:0 0 34px;max-width:520px}
+  .fx .mark{flex:1;height:3px;background:rgba(255,255,255,.22);position:relative}
   .fx .mark::after{content:"";position:absolute;inset:0;background:var(--orange);transform:scaleX(var(--f,0));transform-origin:left}
 
-  /* 6. projects: held still, the work goes by sideways */
+  /* projects: the work passes by in an arc */
   .fx .pin.pan{height:calc(100vh + var(--run,0px)*1.05)}
+  .fx .pan .hold{justify-content:center}
   .fx .pan .sec-head{margin:64px 0 26px}
   .fx .reel{display:flex;gap:18px;width:100vw;margin-left:calc(50% - 50vw);padding:0 max(24px,calc(50vw - 576px));transform:translate3d(var(--x,0),0,0);will-change:transform}
   .fx .reel .gallery,.fx .reel .projects{display:flex;gap:18px;margin:0;flex:none}
-  .fx .reel>*>*{height:min(54vh,470px);flex:none}
+  .fx .reel>*>*{height:min(54vh,470px);flex:none;transition:none;transform:perspective(1300px) rotateY(var(--turn,0deg)) scale(var(--big,1));opacity:var(--o,1)}
+  .fx .reel>*>*:hover{transform:perspective(1300px) rotateY(var(--turn,0deg)) scale(var(--big,1))}
   .fx .reel figure{width:min(520px,78vw)}
   .fx .reel .g-big{width:min(760px,84vw)}
   .fx .reel .proj{width:min(340px,76vw);display:flex;flex-direction:column;justify-content:flex-end;padding:30px 28px}
@@ -516,71 +531,45 @@ input[type=range]{flex:1;accent-color:var(--orange)}
   .fx .reel .proj .loc{font-size:15px;margin:8px 0 6px}
 }
 
-/* 2. services: sheets dealt from a stack */
-.fx .svc.moving{transition:none;transform-origin:50% 0;box-shadow:0 24px 48px -24px rgba(27,29,32,.45)}
-@media (min-width:641px){.fx .svc.moving{transform-origin:50% 50%}}
-/* trades: the new sheet rolls out over the old one */
-.fx .trades.live .trade-panel.on{animation:unroll .55s var(--ease)}
-@keyframes unroll{from{clip-path:inset(0 100% 0 0 round 14px)}to{clip-path:inset(0 0 0 0 round 14px)}}
+/* services: the sheets swing in from the depth */
+.fx .svc.moving{transition:none}
+.fx .trades.live .trade-panel{transform:perspective(1200px) translateZ(-140px)}
+.fx .trades.live .trade-panel.on{transform:none;transition:opacity .5s var(--ease),transform .6s var(--ease)}
 
-/* 3. what sets us apart: blocks lowered into the wall */
-.fx .why-card{visibility:hidden}
-.fx .why-card.play{visibility:visible;animation:lower .75s var(--wait,0ms) cubic-bezier(.3,.9,.35,1) backwards}
-@keyframes lower{from{transform:translateY(-190px);opacity:0}35%{opacity:1}to{transform:none;opacity:1}}
+/* panels that float over the 3D */
+.fx .why{background:none;border:0;gap:14px;overflow:visible}
+.fx .why-card,.fx .ind,.fx .about-mv>div,.fx .values li{background:rgba(24,27,30,.86);border:1px solid rgba(255,255,255,.1)}
+.fx .about-mv>div{border-left:3px solid var(--orange)}
+.fx .why-card{border-radius:var(--r)}
+.fx .why-card span{color:#c4c9ce}
+.fx .ind.play:hover{transform:translateY(-4px);transition-delay:0s;transition-duration:.3s}
 
-/* 4. project management: a schedule that fills in */
-.fx .pm.gantt{grid-template-columns:1fr;position:relative}
-.fx .gantt>div{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:4px 36px;align-items:center;padding:13px 0}
-.fx .gantt b{margin:0;transition:color .3s}
-.fx .gantt b::before{background:#c9cbc8;transition:background .3s}
-.fx .gantt .on b::before{background:var(--orange)}
-.fx .gantt span{grid-column:1}
-.fx .gantt .track{grid-column:2;grid-row:1/3;padding:0;border:0;height:26px;background:#e9e9e6;position:relative}
-.fx .gantt .bar{position:absolute;inset:0 auto 0 calc(var(--a)*100%);width:calc(var(--w)*100%);background:var(--ink);transform:scaleX(var(--k,0));transform-origin:left}
-.fx .gantt .on:not(.done) .bar{background:var(--orange)}
-.fx .pm.gantt::after{content:"";position:absolute;top:0;bottom:0;left:calc(436px + (100% - 436px)*var(--p,0));width:2px;background:var(--orange)}
-
-/* 5. industries: drawn line by line */
-.fx .ind svg path{stroke-dasharray:1;stroke-dashoffset:1}
-.fx .ind.play svg path{animation:sketch 1.5s var(--wait,0ms) ease-in-out forwards}
-@keyframes sketch{to{stroke-dashoffset:0}}
-.fx .ind b{display:block;opacity:0}
-.fx .ind.play b{animation:fade .5s calc(var(--wait,0ms) + .9s) forwards}
-.fx .ind{border-color:transparent}
-.fx .ind.play{border-color:var(--line);transition:border-color .8s calc(var(--wait,0ms) + .5s),transform .3s var(--ease)}
-.fx .ind.play:hover{border-color:var(--orange);transition-delay:0s}
-
-/* 7. about: words light up, values are stamped */
+/* about: the words light up as you read */
 .fx .about-text p{font-size:clamp(18px,1.7vw,21px);line-height:1.6}
-.fx .w{color:#5b6168;transition:color .35s}
-.fx .w.lit{color:#eceeef}
-.fx .about-mv>div,.fx .values li{opacity:0}
-.fx .about-mv>.play{animation:from-right .7s var(--wait,0ms) var(--ease) forwards}
-@keyframes from-right{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
-.fx .values .play{animation:stamp .45s var(--wait,0ms) var(--ease) forwards}
-@keyframes stamp{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:none}}
-
-/* 8. the form opens like a shop door; the cards meet in the middle; questions rule themselves in */
-.fx #wizard:not(.play){visibility:hidden}
-.fx #wizard.play{animation:door .95s cubic-bezier(.6,0,.2,1)}
-@keyframes door{from{clip-path:inset(100% 0 0 0 round 22px)}to{clip-path:inset(0 0 0 0 round 22px)}}
-.fx .join-card{opacity:0}
-.fx .join-card.play{animation:from-left .8s var(--ease) forwards}
-.fx .join-card.play:last-child{animation-name:from-right}
-@keyframes from-left{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}
-.fx .faq details{border-color:transparent;position:relative;opacity:0}
-.fx .faq details::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--line);transform:scaleX(0);transform-origin:left}
-.fx .faq .play{animation:fade .5s var(--wait,0ms) forwards}
-.fx .faq .play::before{animation:rule .9s var(--wait,0ms) var(--ease) forwards}
-@keyframes rule{to{transform:none}}
+.fx .w{color:#7b828a;transition:color .35s}
+.fx .w.lit{color:#f1f2f3}
 
 @media (max-width:900px){
-  .fx .pin .div-card{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:28px;padding:70px 0 20px}
-  .fx .pin .art{order:-1;max-height:42vh}
-  .fx .pin .div-card p{font-size:17px}
-  .fx .marks{padding-bottom:96px} /* clear of the call bar */
+  .fx #divisions,.fx #management{background:none}
+  .fx #divisions::before{display:none}
+  .fx #divisions>.wrap>.sec-head,.fx #management>.wrap>.sec-head{padding:26px 22px;margin:0 -8px 56px;border-radius:var(--r);background:rgba(20,22,24,.84)}
+  .fx .chapters>*{justify-content:flex-end;padding:0 0 26px}
+  .fx .chapters>*>*{position:relative}
+  .fx .div-card p{font-size:17px;margin-top:12px}
+  .fx .pm.chapters span{font-size:18px;margin-top:12px}
+  .fx .hold:not(.pan .hold)::before{content:"";position:absolute;inset:45% -24px 0;background:linear-gradient(180deg,rgba(20,22,24,0),rgba(20,22,24,.93) 42%)}
+  .fx .marks{padding-bottom:100px;position:relative;max-width:none;width:100%} /* clear of the call bar */
+  .fx #divisions .stats{padding:24px 22px;margin:40px -8px 0;width:auto}
+  .fx #why,.fx #industries,.fx #about{background:rgba(20,22,24,.66)}
   .fx .pan .sec-head{margin:20px 0 20px}
-  .fx .gantt>div{grid-template-columns:minmax(0,1fr);padding:14px 0}
-  .fx .gantt .track{grid-column:1;grid-row:auto;height:12px;margin-top:8px}
-  .fx .pm.gantt::after{display:none}
 }
+@media (max-width:640px){
+  .fx .site3d{min-height:0;z-index:-2}
+  .fx .hero{padding-top:max(60svh,360px)}
+  .fx .hero-shade{z-index:0}
+  /* below the 3D window the hero is solid, then opens up again for the next section */
+  .fx .hero::after{content:"";position:absolute;inset:max(60svh,360px) 0 0;z-index:-1;background:linear-gradient(0deg,rgba(20,22,24,0),var(--bg) 110px)}
+}
+
+/* the still photo sits behind the 3D, never over it */
+@media (max-width:640px){.fx .poster img{z-index:-3}}

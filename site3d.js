@@ -235,13 +235,17 @@ function start(host) {
     for (const name in SETS) {
       if (SETS[name].hq === hq) continue;
       SETS[name].hq = hq;
-      for (const k of ["diff", "nor", "arm"]) texLoader.load(`assets/pbr/${name}_${k === "nor" ? "nor_gl" : k}${hq ? "" : "_s"}.webp`, (t) => {
+      for (const k of ["diff", "nor", "arm"]) {
+        const url = `assets/pbr/${name}_${k === "nor" ? "nor_gl" : k}${hq ? "" : "_s"}.webp`;
+        const got = (t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
         t.colorSpace = k === "diff" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         const old = SETS[name][k].value; SETS[name][k].value = t;
         if (!Object.values(FLAT).includes(old)) old.dispose();
         wake();
-      });
+        };
+        texLoader.load(url, got, undefined, () => setTimeout(() => texLoader.load(url, got), 1500)); // a dropped connection: ask once more
+      }
     }
   };
   // amt: x = how much of the scanned color, y = relief strength, z = occlusion, w = roughness detail
@@ -1817,8 +1821,11 @@ function start(host) {
     renderer.setSize(w, h, false);
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / h;
+    // a phone-tall canvas behind the whole page: same size building as before, held in the upper part of the screen
+    const tall = w / h < 0.62;
+    camera.fov = tall ? 2 * Math.atan(Math.tan(Math.PI / 12) * 0.8 / (w / h)) * 180 / Math.PI : 30;
     shift = w > 900 && w / h > 1.25 ? 0.19 : 0;
-    if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else camera.clearViewOffset();
+    if (shift) camera.setViewOffset(w, h, -w * shift, 0, w, h); else if (tall) camera.setViewOffset(w, h, 0, h * 0.2, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };
   // only rebuild the drawing surface when the box really changes size (iPhone fires resizes while scrolling)
@@ -1841,7 +1848,8 @@ function start(host) {
     if (HQ && !qPref) { setQuality(false); return; } // too slow for High: step down to Low first (not remembered)
     if (quality > 0.7) { quality -= 0.1; resize(); } // shadows stay on: switching them off recompiles every material (a visible stall)
   };
-  const wake = () => { if (visible && !running && !lost) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+  let covered = false; // a solid section is over the whole screen: nothing to draw
+  const wake = () => { if (visible && !covered && !running && !lost) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; wake(); }).observe(host);
 
   /* ---------- crane: follows the schedule ---------- */
@@ -1953,6 +1961,25 @@ function start(host) {
   };
   qBtn?.addEventListener("click", () => setQuality(!HQ, true));
   setQuality(HQ);
+  /* ---------- the page points the camera (scenes.js) ----------
+     wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
+     { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off. */
+  let view = null, drift = 0, polBack = null;
+  const setView = (v) => {
+    const was = covered; covered = !!(v && v.off);
+    if (covered) return;
+    if (v && !view) { polBack = polBack ?? pol; if (exploring) setExplore(false); drift = 0; }
+    if (!v && view && cutaway) setInside(false);
+    if (v && !!v.cut !== cutaway) { cutaway = !!v.cut; for (const q of parts) if (q.cut) q.doneKey = ""; }
+    if (v && v.key !== view?.key) drift = 0;
+    if (v && v.finished !== undefined && !doneSent) { // this step is already built when the section arrives
+      stageAt = nowS() - 1e4; for (const n of [2, 3, 4, 5]) { placed[n] = n <= stage; placedAt[n] = nowS() - 1e4; }
+    }
+    view = v;
+    if (was || v) wake();
+  };
+  document.addEventListener("wgc:view", (e) => setView(e.detail));
+  setView(window.wgcView ?? null);
   function frame(now) {
     const raw = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
@@ -1971,20 +1998,26 @@ function start(host) {
     mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 : 0, 2.5, dt);
     glowLight.intensity = damp(glowLight.intensity, lit * 140, 2.5, dt);
 
-    const [m, ty] = FRAME[Math.min(stage, 6)];
-    rMul = damp(rMul, m, 0.7, dt);
-    tGoal.set(0, ty, 14);
-    target.x = damp(target.x, tGoal.x, 0.7, dt); target.y = damp(target.y, tGoal.y, 0.7, dt); target.z = damp(target.z, tGoal.z, 0.7, dt);
-    spin = damp(spin, !dragging && now - userAt > 2500 ? 0.045 : 0, 1.2, dt);
-    az += spin * dt;
+    const [m, ty] = FRAME[Math.min(stage, 6)], pace = view ? 2.6 : 0.7;
+    rMul = damp(rMul, view ? view.r : m, pace, dt);
+    if (view) tGoal.set(view.t[0], view.t[1], view.t[2]); else tGoal.set(0, ty, 14);
+    target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
+    if (view) { // the page is telling a story: fly to its viewpoint, by the short way round
+      drift += dt * (view.drift || 0);
+      az += angD(az, view.az + drift) * (1 - Math.exp(-pace * dt)); pol = damp(pol, view.pol, pace, dt); spin = 0;
+    } else {
+      if (polBack !== null) { pol = damp(pol, polBack, 2, dt); if (dragging || Math.abs(pol - polBack) < 0.004) polBack = null; }
+      spin = damp(spin, !dragging && now - userAt > 2500 ? 0.045 : 0, 1.2, dt);
+      az += spin * dt;
+    }
     const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345;
-    zoom = damp(zoom, zoomGoal, 6, dt);
+    zoom = damp(zoom, view ? 1 : zoomGoal, view ? 2.6 : 6, dt);
     const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
     camera.lookAt(target);
     draw();
 
-    if (visible && !document.hidden && !lost) requestAnimationFrame(frame);
+    if (visible && !covered && !document.hidden && !lost) requestAnimationFrame(frame);
     else running = false;
   }
   document.addEventListener("visibilitychange", wake);
@@ -1997,6 +2030,12 @@ function start(host) {
   // compile every shader up front (all pieces shown once) so the first appearance of anything doesn't hitch
   for (const p of parts) { p.g.visible = true; for (const r of p.objs) r.o.visible = true; }
   try { renderer.compile(scene, camera); } catch {}
+  { // and draw it all once, so every piece is already on the graphics card when the camera jumps between steps
+    const culled = []; scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    camera.position.set(200, 150, 260); camera.lookAt(0, 10, 0);
+    try { draw(); } catch {}
+    for (const o of culled) o.frustumCulled = true;
+  }
   for (const p of parts) { p.g.visible = false; for (const r of p.objs) r.o.visible = false; }
   host.classList.add("ready");
   document.documentElement.dataset.sim = "on";

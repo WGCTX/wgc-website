@@ -69,7 +69,7 @@
     if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: steps[n].parentElement.offsetLeft - 16, behavior: "smooth" });
   };
   const advance = () => {
-    if (userTouched) return;
+    if (userTouched || held) return;
     setStage(stage >= steps.length - 1 ? 0 : stage + 1);
     play();
   };
@@ -77,8 +77,16 @@
     clearTimeout(timer);
     timer = setTimeout(advance, sim() ? 60000 : stage >= steps.length - 1 ? HOLD_MS : STEP_MS); // fallback if the 3D is paused
   };
+  // further down the page, a section can hold the building at the step it talks about (scenes.js); null hands it back
+  let held = false;
+  document.addEventListener("wgc:scene", (e) => {
+    const n = e.detail;
+    if (n === null) { if (held) { held = false; if (!userTouched) timer = setTimeout(advance, 3500); } return; } // that step is already built: move on
+    held = true; clearTimeout(timer);
+    if (n !== stage) setStage(n);
+  });
   document.addEventListener("wgc:stage-done", (e) => {
-    if (e.detail !== stage || userTouched) return;
+    if (e.detail !== stage || userTouched || held) return;
     clearTimeout(timer);
     timer = setTimeout(advance, stage >= steps.length - 1 ? HOLD_MS : NEXT_MS);
   });

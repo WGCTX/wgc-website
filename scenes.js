@@ -1,163 +1,143 @@
-/* Western General Contracting website — one animation per kind of information. No libraries.
+/* Western General Contracting website — the 3D building stays behind the page, the camera flies to
+   what each section talks about, and the information fades in out of the depth. No libraries.
    Runs before app.js. Everything here is an extra: without scripts, or when the visitor asks their
    device for less motion, the page is the plain layout with nothing hidden. */
 (() => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // no 3D on this device: the chapters would have nothing behind them, so keep the plain layout
+  try { const gl = document.createElement("canvas").getContext("webgl2"); if (!gl) return; gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch { return; }
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const root = document.documentElement;
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const ease = (k) => 1 - Math.pow(1 - k, 3);
+  const soft = (k) => k * k * (3 - 2 * k);
   const make = (cls, tag = "div") => Object.assign(document.createElement(tag), { className: cls });
   const own = (els) => els.forEach((e) => e.classList.remove("reveal")); // these no longer use the shared fade
   root.classList.add("fx");
 
-  // scenes tied to the scroll: el is measured (it never moves itself), draw(rect, viewport height) moves what is inside
+  // things that move with the scroll: el is measured (it never moves itself), draw(rect, viewport height) moves what is inside
   const scenes = [];
   const scene = (el, draw) => el && scenes.push({ el, draw });
-  // scenes that play once: each item starts when its resting place is on screen
-  const once = (box, items, rowDelay = 90) => {
+
+  /* ---------- where the camera goes ----------
+     t: the point it looks at (feet; the street is +z, the building spans x ±42, z ±27, roof at 28)
+     r: distance (1 = the opening view), az: direction, pol: height (1.5 = eye level, 0.6 = from above) */
+  const VIEW = {
+    trench: { stage: 0, t: [-34, 3, 72], r: 0.36, az: 0.62, pol: 1.2 },
+    steel: { stage: 2, t: [-4, 20, 0], r: 0.62, az: 0.85, pol: 1.3 },
+    inside: { stage: 6, t: [6, 16, -2], r: 0.34, az: 0.5, pol: 0.84, cut: true },
+    columns: { stage: 6, t: [0, 15, 24], r: 0.42, az: -0.5, pol: 1.45, drift: 0.02 },
+    whole: { stage: 6, t: [0, 10, 14], r: 0.92, az: 0.9, pol: 1.12, drift: 0.05 },
+    street: { stage: 6, t: [0, 12, 40], r: 0.62, az: 0.25, pol: 1.42, drift: 0.02 },
+  };
+  // project management: the job goes from an empty lot to a finished building, one task at a time
+  const JOB = [
+    { stage: 0, t: [0, 0, 10], r: 0.62, az: 0.1, pol: 0.62 }, { stage: 0, t: [-34, 3, 72], r: 0.4, az: 0.5, pol: 1.15 },
+    { stage: 1, t: [0, 2, 4], r: 0.6, az: 0.75, pol: 1.05 }, { stage: 2, t: [0, 14, 0], r: 0.68, az: 1.0, pol: 1.25 },
+    { stage: 3, t: [0, 20, 0], r: 0.6, az: 1.25, pol: 1.05 }, { stage: 4, t: [0, 14, 6], r: 0.66, az: 0.95, pol: 1.25 },
+    { stage: 5, t: [0, 14, 22], r: 0.42, az: 0.45, pol: 1.38 }, { stage: 5, t: [4, 16, -2], r: 0.36, az: 0.3, pol: 0.86, cut: true },
+    { stage: 6, t: [0, 11, 16], r: 0.8, az: 0.05, pol: 1.3 },
+  ];
+  const windows = []; // sections the 3D shows through: { el, view() }
+  const look = (sel, view) => { const el = $(sel); if (el) windows.push({ el, view: typeof view === "function" ? view : () => view }); };
+
+  /* ---------- things that fade in once, out of the depth ---------- */
+  const once = (box, items, gap = 90, tilt = {}) => {
     if (!box || !items.length) return;
     own(items);
+    items.forEach((it, i) => { it.classList.add("rise"); it.style.setProperty("--rx", `${tilt.x || 0}deg`); it.style.setProperty("--ry", `${(tilt.y || 0) * (tilt.mirror && i % 2 ? -1 : 1)}deg`); });
     let left = items.slice();
     scene(box, (r, vh) => {
       if (!left.length) return;
       const top0 = items[0].offsetParent === box ? 0 : box.offsetTop;
-      const now = left.filter((it) => r.top + it.offsetTop - top0 < vh * 0.86);
-      now.forEach((it, i) => { it.style.setProperty("--wait", `${i * rowDelay}ms`); it.classList.add("play"); });
+      const now = left.filter((it) => r.top + it.offsetTop - top0 < vh * 0.88);
+      now.forEach((it, i) => { it.style.setProperty("--wait", `${i * gap}ms`); it.classList.add("play"); });
       if (now.length) left = left.filter((it) => !now.includes(it));
     });
   };
 
-  /* 1. Divisions: the screen holds still and each division draws itself */
-  const L = (d, i, c = "") => `<path pathLength="1" class="ln ${c}" style="--i:${i}" d="${d}"/>`;
-  const ART = [
-    // a steel frame goes up and the crane sets the last beam
-    L("M20 380H540", 0) + L("M90 380V170M210 380V170M330 380V170", 1) + L("M90 275H330M90 170H330", 2) + L("M90 275L210 170M210 275L330 170", 3, "thin")
-    + L("M110 170v-14h200v14M130 156v14M150 156v14M170 156v14M190 156v14M210 156v14M230 156v14M250 156v14M270 156v14M290 156v14", 4, "thin")
-    + L("M440 380V50M464 380V50M440 350l24-30M440 320l24-30M440 290l24-30M440 260l24-30M440 230l24-30M440 200l24-30M440 170l24-30M440 140l24-30M440 110l24-30", 1, "thin")
-    + L("M150 50H530M452 24L170 50M452 24L520 50M452 24V50", 2, "hot")
-    + `<clipPath id="jib"><path d="M0 50H560V400H0z"/></clipPath><g clip-path="url(#jib)"><g class="hoist"><path class="ln on" d="M270 -200V96M270 96l-52 22M270 96l52 22"/><path class="ln on hot fat" d="M206 122H334"/></g></g>`,
-    // the ground is cut open, the pipe slides in and the manhole ties it together
-    L("M20 150H120L160 330H470L500 150H545", 0) + L("M40 150l-12 14M66 150l-12 14M92 150l-12 14M530 150l-12 14", 1, "thin") + L("M170 318H462", 1, "thin")
-    + `<g class="pipe"><path class="ln on hot" d="M178 262H300V306H178zM300 256h14v56h-14z"/><path class="ln on hot" d="M314 262H398V306H314z"/></g>`
-    + L("M404 330V120H456V330M396 120H464M412 160h36M412 190h36M412 220h36M412 250h36", 2)
-    + L("M60 146h92M60 146a11 11 0 0 1 0-24h92a11 11 0 0 1 0 24M74 122V84h44l18 38M84 92h26l10 22H84z", 3)
-    + `<g class="dig">${L("M130 108L196 44L262 96", 3, "fat")}${L("M262 96L250 168M250 168l-26 6l4 30l34 4l10-32z", 4, "hot")}</g>`,
-    // the cutter crosses the sheet and leaves finished parts behind
-    L("M50 330L120 210H500L540 330zM70 330v46M520 330v46", 0) + L("M92 318L148 222H476L508 318z", 1, "thin")
-    + L("M158 300l24-56h60l-12 30h-30l-10 26z", 2, "hot") + L("M286 272a34 18 0 1 0 68 0a34 18 0 1 0-68 0M306 272a14 7 0 1 0 28 0a14 7 0 1 0-28 0", 3, "hot") + L("M392 300l-8-56h64l22 56zM408 288l-4-30h30l12 30z", 4, "hot")
-    + `<g class="gantry">${L("M96 330V130H150V210M96 130l20-22h54l-20 22M170 108v84", 1)}<path class="ln on" d="M108 150h30v52h-30zM116 202h14v18h-14z"/><path class="ln on hot fat" d="M123 220v34"/></g>`,
-  ];
-  const divs = $(".divisions");
-  if (divs) {
-    const cards = $$(".div-card", divs), pin = make("pin"), hold = make("hold"), marks = make("marks");
-    own(cards);
-    divs.before(pin); pin.append(hold); hold.append(divs, marks);
-    marks.setAttribute("aria-hidden", "true");
-    cards.forEach((c, i) => {
-      const text = make("div-text"); text.append(...c.children); c.append(text);
-      c.insertAdjacentHTML("beforeend", `<svg class="art art${i + 1}" viewBox="0 0 560 400" aria-hidden="true">${ART[i]}</svg>`);
-      marks.append(make("mark", "i"));
-    });
+  /* ---------- chapters: the screen holds still while words and camera change together ---------- */
+  const chapters = (box) => {
+    const items = [...box.children], n = items.length, pin = make("pin"), hold = make("hold"), marks = make("marks");
+    own([box, ...items]); box.classList.add("chapters");
+    pin.style.setProperty("--n", n); marks.setAttribute("aria-hidden", "true");
+    box.before(pin); pin.append(hold); hold.append(box, marks);
+    items.forEach(() => marks.append(make("mark", "i")));
+    const st = { now: 0 };
     scene(pin, (r, vh) => {
-      const run = Math.max(1, r.height - vh), at = clamp(-r.top / run) * cards.length, now = Math.min(cards.length - 1, Math.floor(at));
-      cards.forEach((c, i) => {
-        const k = i === 0 ? clamp((vh * 0.7 - r.top) / (vh * 0.7 + run / cards.length * 0.7)) : clamp((at - i) / 0.7 + 0.12);
-        c.style.setProperty("--d", (i > now ? 0 : i < now ? 1 : k).toFixed(4));
-        c.classList.toggle("now", i === now); c.classList.toggle("past", i < now);
+      const at = clamp(-r.top / Math.max(1, r.height - vh)) * n, now = Math.min(n - 1, Math.floor(at));
+      st.now = now;
+      items.forEach((c, i) => {
+        // first one is there on arrival, last one stays until the section leaves
+        const come = i === 0 ? clamp((vh * 0.55 - r.top) / (vh * 0.4)) : clamp((at - i) / 0.24), go = i === n - 1 ? 0 : clamp((at - i - 0.8) / 0.2);
+        const o = soft(come) * (1 - soft(go));
+        c.style.setProperty("--o", o.toFixed(3)); c.style.setProperty("--v", o > 0.01 ? "visible" : "hidden");
+        c.style.setProperty("--z", `${(-420 * (1 - soft(come)) + 260 * soft(go)).toFixed(1)}px`);
         marks.children[i].style.setProperty("--f", clamp(at - i).toFixed(3));
       });
     });
-    // a keyboard visitor who tabs to a division gets that division on screen
-    cards.forEach((c, i) => c.addEventListener("focus", () => {
+    // a keyboard visitor who tabs to a chapter gets that chapter on screen
+    items.forEach((c, i) => c.addEventListener("focus", () => {
       if (!c.matches(":focus-visible")) return;
       const r = pin.getBoundingClientRect();
-      scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.75) / cards.length), behavior: "instant" });
+      scrollTo({ top: scrollY + r.top + (r.height - root.clientHeight) * ((i + 0.5) / n), behavior: "instant" });
     }));
-  }
+    return st;
+  };
 
-  /* 2. Services: a stack of plan sheets is dealt out onto the table (phones: each sheet unfolds) */
+  const divs = $(".divisions");
+  if (divs) { const st = chapters(divs), V = [VIEW.trench, VIEW.steel, VIEW.inside]; look("#divisions", () => V[st.now]); }
+
+  // the service sheets swing in, each on its own arc
   const deck = $(".services");
   if (deck) {
     const sheets = $$(".svc", deck); own(sheets);
-    const set = (s, k, t) => { s.style.transform = k >= 1 ? "" : t; s.style.opacity = k >= 1 ? "" : clamp(k * 4).toFixed(2); s.classList.toggle("moving", k < 1); };
     scene(deck, (r, vh) => {
-      const one = sheets[0].offsetLeft === sheets[1].offsetLeft, midX = r.width / 2, midY = sheets[0].offsetTop + sheets[0].offsetHeight / 2;
+      const one = sheets[0].offsetLeft === sheets[1].offsetLeft, mid = r.width / 2, y0 = sheets[0].offsetTop, x0 = sheets[0].offsetLeft;
+      const k = sheets.map((s) => soft(clamp((vh - (r.top + s.offsetTop - y0)) / (vh * 0.42)))), side = sheets.map((s) => (one ? 0 : (s.offsetLeft - x0 + s.offsetWidth / 2 - mid) / mid));
       sheets.forEach((s, i) => {
-        if (one) {
-          const k = ease(clamp((vh * 0.98 - (r.top + s.offsetTop - sheets[0].offsetTop)) / (vh * 0.34)));
-          set(s, k, `perspective(900px) rotateX(${(-70 * (1 - k)).toFixed(2)}deg)`);
-        } else {
-          const k = ease(clamp((vh * 0.88 - r.top) / (vh * 0.5) * 1.5 - i * 0.1)), u = 1 - k;
-          const dx = midX - (s.offsetLeft - sheets[0].offsetLeft + s.offsetWidth / 2), dy = midY - (s.offsetTop + s.offsetHeight / 2);
-          set(s, k, `translate(${(dx * u).toFixed(1)}px,${(dy * u).toFixed(1)}px) rotate(${((i % 2 ? 1 : -1) * (4 + i * 1.6) * u).toFixed(2)}deg)`);
-          s.style.zIndex = k >= 1 ? "" : String(10 - i);
-        }
+        const u = 1 - k[i];
+        s.classList.toggle("moving", u > 0);
+        s.style.transform = u ? `perspective(1100px) translate3d(${(side[i] * 90 * u).toFixed(1)}px,${(60 * u).toFixed(1)}px,${(-420 * u).toFixed(1)}px) rotateY(${(side[i] * -48 * u).toFixed(2)}deg) rotateX(${((one ? 34 : 16) * u).toFixed(2)}deg)` : "";
+        s.style.opacity = u ? k[i].toFixed(3) : "";
       });
     });
   }
 
-  /* 3. What sets WGC apart: blocks are lowered into the wall from the bottom row up */
-  const wall = $(".why");
-  if (wall) {
-    const blocks = $$(".why-card", wall); own(blocks);
-    let set = false;
-    scene(wall, (r, vh) => {
-      const one = blocks[1].offsetTop !== blocks[2].offsetTop;
-      if (one) { blocks.forEach((b) => { if (r.top + b.offsetTop - blocks[0].offsetTop < vh * 0.88) b.classList.add("play"); }); return; }
-      if (set || r.top > vh * 0.62) return;
-      set = true;
-      const rows = [...new Set(blocks.map((b) => b.offsetTop))].sort((a, b) => b - a);
-      blocks.forEach((b, i) => { b.style.setProperty("--wait", `${rows.indexOf(b.offsetTop) * 260 + (i % 3) * 90}ms`); b.classList.add("play"); });
-    });
-  }
+  once($(".why"), $$(".why-card"), 90, { x: -14 });
+  look("#why", VIEW.columns);
 
-  /* 4. Project management: the schedule fills in as the today line moves across it */
   const pm = $(".pm");
-  if (pm) {
-    const rows = $$(":scope > div", pm), n = rows.length;
-    own([pm]); pm.classList.add("gantt");
-    // [start, length] of each bar, as a share of the chart: planning first, control all the way through, closeout last
-    const BAR = [[0, .2], [.1, .2], [.24, .26], [.2, .18], [.34, .6], [.34, .6], [.42, .5], [.3, .64], [.84, .16]];
-    rows.forEach((d, i) => {
-      const [a, w] = BAR[i] || [i / n, 1 / n], t = make("track"), b = make("bar", "i");
-      t.setAttribute("aria-hidden", "true"); t.style.setProperty("--a", a); t.style.setProperty("--w", w); t.append(b); d.append(t);
-    });
-    scene(pm, (r, vh) => {
-      const p = clamp((vh * 0.8 - r.top) / (r.height + vh * 0.12));
-      pm.style.setProperty("--p", p.toFixed(4));
-      rows.forEach((d, i) => {
-        const [a, w] = BAR[i] || [i / n, 1 / n], k = clamp((p - a) / w);
-        d.lastElementChild.style.setProperty("--k", k.toFixed(4));
-        d.classList.toggle("on", k > 0); d.classList.toggle("done", k >= 1);
-      });
-    });
-  }
+  if (pm) { const st = chapters(pm); look("#management", () => JOB[st.now]); }
 
-  /* 5. Industries: each building is drawn line by line */
-  const inds = $$(".ind");
-  inds.forEach((d) => $$("path", d).forEach((p) => p.setAttribute("pathLength", "1")));
-  once($(".industries"), inds, 170);
+  once($(".industries"), $$(".ind"), 80, { x: -38 });
+  look("#industries", VIEW.whole);
 
-  /* 6. Projects: the screen holds still and the work goes by sideways */
+  /* ---------- projects: the screen holds still and the work passes by in an arc ---------- */
   const proj = $("#projects"), gal = $(".gallery", proj || root), list = $(".projects", proj || root);
   if (proj && gal && list) {
-    own([...gal.children, ...list.children]);
+    const items = [...gal.children, ...list.children]; own(items);
     const pin = make("pin pan"), hold = make("hold"), track = make("reel"), head = $(".sec-head", proj);
     head.before(pin); track.append(gal, list); hold.append(head, track); pin.append(hold);
     // how far the row has to travel for the last card to end up inside the page margin
-    const travel = () => Math.max(0, list.offsetLeft + list.offsetWidth - gal.offsetLeft - root.clientWidth + 2 * parseFloat(getComputedStyle(track).paddingLeft));
-    let far = 0;
-    const size = () => { far = travel(); pin.style.setProperty("--run", `${far}px`); };
-    addEventListener("resize", size); addEventListener("load", size);
-    new ResizeObserver(size).observe(track); size();
+    let far = 0, at = [];
+    const size = () => {
+      far = Math.max(0, list.offsetLeft + list.offsetWidth - gal.offsetLeft - root.clientWidth + 2 * parseFloat(getComputedStyle(track).paddingLeft));
+      at = items.map((e) => e.offsetLeft + e.offsetWidth / 2);
+      pin.style.setProperty("--run", `${far}px`);
+    };
+    addEventListener("resize", size); addEventListener("load", size); size();
     scene(pin, (r, vh) => {
-      track.style.setProperty("--x", `${(-far * clamp(-r.top / Math.max(1, r.height - vh))).toFixed(1)}px`);
+      const x = -far * clamp(-r.top / Math.max(1, r.height - vh)), half = root.clientWidth / 2;
+      track.style.setProperty("--x", `${x.toFixed(1)}px`);
+      items.forEach((e, i) => {
+        const d = clamp((at[i] + x - half) / half, -1.5, 1.5), q = Math.sign(d) * Math.max(0, Math.abs(d) - 0.35); // flat in the middle, turning away at the sides
+        e.style.setProperty("--turn", `${(-30 * q).toFixed(2)}deg`); e.style.setProperty("--big", (1 - 0.1 * Math.abs(q)).toFixed(3)); e.style.setProperty("--o", (1 - 0.45 * Math.abs(q)).toFixed(3));
+      });
     });
   }
 
-  /* 7. About: the words light up as you read */
+  /* ---------- about: the words light up as you read, over a look inside ---------- */
   const story = $(".about-text");
   if (story) {
     own([story]);
@@ -173,24 +153,44 @@
       while (lit > n) words[--lit].classList.remove("lit");
     });
   }
-  const mv = $(".about-mv"); if (mv) { own([mv]); once(mv, [...mv.children], 160); }
-  const vals = $(".values"); if (vals) { own([vals]); once(vals, [...vals.children], 70); }
+  const mv = $(".about-mv"); if (mv) { own([mv]); once(mv, [...mv.children], 160, { y: -28 }); }
+  const vals = $(".values"); if (vals) { own([vals]); once(vals, [...vals.children], 60, { x: -30 }); }
+  look("#about", { ...VIEW.inside, drift: 0.03 });
 
-  /* 8. The request form opens like a shop door; the two "work with us" cards meet in the middle; questions rule themselves in */
-  const door = $("#wizard"); if (door) once(door.parentElement, [door]);
-  const join = $(".join"); if (join) once(join, [...join.children], 0);
-  const faq = $(".faq"); if (faq) once(faq, [...faq.children], 90);
+  const door = $("#wizard"); if (door) once(door.parentElement, [door], 0, { x: -16 });
+  look("#start", VIEW.street);
+  const join = $(".join"); if (join) once(join, [...join.children], 0, { y: 34, mirror: true });
+  const faq = $(".faq"); if (faq) once(faq, [...faq.children], 80);
+  look("#faq", { ...VIEW.whole, az: -0.7 });
+
+  /* ---------- tell the 3D what to show: the section with the most of the screen decides ---------- */
+  const hero = $(".hero");
+  let sent = "", stage;
+  const point = (rects, vh) => {
+    const seen = (r) => Math.max(0, Math.min(vh, r.bottom) - Math.max(0, r.top));
+    let best = seen(rects[0]), w = null;
+    windows.forEach((x, i) => { const s = seen(rects[i + 1]); if (s > best) { best = s; w = x; } });
+    let v = null;
+    if (best < 2) v = { off: true, key: "off" }; // a solid section covers the screen
+    else if (w) { const s = w.view(); v = { ...s, key: w.el.id + s.stage + s.az, finished: true }; }
+    const key = v ? v.key : "hero";
+    if (key === sent) return;
+    sent = key; window.wgcView = v;
+    if (!v?.off) { const n = v ? v.stage : null; if (n !== stage) { stage = n; document.dispatchEvent(new CustomEvent("wgc:scene", { detail: n })); } }
+    document.dispatchEvent(new CustomEvent("wgc:view", { detail: v }));
+  };
 
   /* ---------- one loop for all of it: measure everything first, then move things ---------- */
   let queued = false;
   const run = () => {
     queued = false;
-    const vh = root.clientHeight, m = scenes.map((s) => s.el.getBoundingClientRect());
+    const vh = root.clientHeight, m = scenes.map((s) => s.el.getBoundingClientRect()), w = [hero, ...windows.map((x) => x.el)].map((e) => e.getBoundingClientRect());
     scenes.forEach((s, i) => { const r = m[i]; if (r.top < vh * 1.3 && r.bottom > -vh * 0.5) s.draw(r, vh); });
+    point(w, vh);
   };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(run); } };
   addEventListener("scroll", ask, { passive: true });
   addEventListener("resize", ask);
   addEventListener("load", ask);
-  run();
+  document.addEventListener("DOMContentLoaded", run); // after app.js is listening
 })();
