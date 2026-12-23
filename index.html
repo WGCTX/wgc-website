@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap"></noscript>
 <!--/seo:head-->
-<link rel="stylesheet" href="/styles.css?v=78303964">
+<link rel="stylesheet" href="/styles.css?v=cbbbbeee">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
 <!-- ============ HERO: the 3D build ============ -->
 <section class="hero" id="build">
   <picture class="poster"><source type="image/avif" media="(max-width:640px)" srcset="/assets/img/hero-tall.avif"><source type="image/webp" media="(max-width:640px)" srcset="/assets/img/hero-tall.webp"><source type="image/avif" srcset="/assets/img/hero-wide.avif"><img src="/assets/img/hero-wide.webp" alt="" fetchpriority="high" decoding="async"></picture>
-  <div id="site3d" class="site3d" data-src="/site3d.min.js?v=ddf3fed7" role="img" aria-label="A two-story commercial building going up in seven construction steps"></div>
+  <div id="site3d" class="site3d" data-src="/site3d.min.js?v=8fe54462" role="img" aria-label="A two-story commercial building going up in seven steps on a West Texas ranch, with a sewer dig beside it and a fabrication shop behind it"></div>
   <div class="hero-shade" aria-hidden="true"></div>
   <div class="hero-inner">
     <p class="eyebrow"><span class="dot"></span> Commercial &amp; industrial general contractor · El Paso, Texas · West Texas &amp; Southern New Mexico</p>
@@ -76,7 +76,7 @@
         <button class="explore-btn q-btn" id="q3d" type="button" aria-pressed="false" title="Graphics quality">HD</button>
         <button class="explore-btn" id="explore" type="button" aria-pressed="false" title="Explore mode: scroll zooms, drag turns">Explore</button>
         <button class="explore-btn inside-btn" id="inside" type="button" aria-pressed="false" title="Lift the roof off to see the rooms">Look inside</button>
-        <span class="drag-hint"><svg class="hand" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5"/><path d="M14 11.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1.3a7 7 0 0 1-5.5-2.7L3.6 15a1.6 1.6 0 0 1 2.5-2L8 15"/></svg><span class="hint-text">Drag to turn</span></span>
+        <span class="drag-hint"><svg class="hand" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5"/><path d="M14 11.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1.3a7 7 0 0 1-5.5-2.7L3.6 15a1.6 1.6 0 0 1 2.5-2L8 15"/></svg><span class="hint-text">Drag to turn, click a place to go there</span></span>
         <button class="zoom-btn" type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button>
         <button class="zoom-btn" type="button" data-zoom="1" aria-label="Zoom in">+</button>
       </div>
@@ -104,19 +104,19 @@
       <p class="sub">A multidisciplinary general contractor: we plan, build and fabricate under one roof, so your project has one team accountable from estimate to closeout.</p>
     </header>
     <div class="divisions">
-      <a class="div-card reveal" href="#services" data-goto="civil">
+      <a class="div-card reveal" href="/services/underground-utilities/" data-world="infra">
         <span class="div-num">01</span>
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 18h40M4 18l6 24h28l6-24M16 30a8 8 0 0 1 16 0v12H16z M24 6v12"/></svg>
         <h3>Infrastructure</h3>
         <p>Civil &amp; underground utilities: excavation, trenching, sanitary sewer, site prep, foundations and retaining walls.</p>
       </a>
-      <a class="div-card reveal" href="#services" data-goto="commercial">
+      <a class="div-card reveal" href="/services/commercial-construction/" data-world="structure">
         <span class="div-num">02</span>
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 42h36M10 42V20L24 8l14 12v22M18 42V30h12v12M24 8v-2"/></svg>
         <h3>Construction</h3>
         <p>Commercial &amp; industrial: new buildings, additions, plant and shop work, tenant improvements, hospitality and historic restoration.</p>
       </a>
-      <a class="div-card reveal" href="#services" data-goto="fabrication">
+      <a class="div-card reveal" href="/services/cnc-fabrication/" data-world="shop">
         <span class="div-num">03</span>
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 40h36M10 40V22h28v18M14 22V12h8v10M30 16l6-6M32 8l6 6M18 30h12"/></svg>
         <h3>Manufacturing</h3>
@@ -200,19 +200,19 @@
     <header class="sec-head reveal">
       <p class="eyebrow">Inside the walls</p>
       <h2>One room.<br>Every trade, in order.</h2>
-      <p class="sub">Watch a space go from bare slab to finished. Nothing gets covered until the rough-in behind it is signed off.</p>
+      <p class="sub">From bare slab to finished, nothing gets covered until the rough-in behind it is signed off.</p>
     </header>
     <div class="pm reveal">
-      <div><b>Framing</b><span>Light-gauge studs set plumb and braced, with openings framed for doors and windows</span></div>
-      <div><b>Plumbing</b><span>Supply, drain and vent lines run in the walls through licensed trades</span></div>
-      <div><b>Electrical</b><span>Panel, boxes and wiring run through licensed trades</span></div>
-      <div><b>HVAC</b><span>Ductwork and grilles coordinated through licensed trades</span></div>
-      <div><b>Insulation</b><span>Every stud space filled before the walls close</span></div>
-      <div><b>Drywall</b><span>Sheets hung, taped and finished once the rough-ins are signed off</span></div>
-      <div><b>Tile</b><span>Floors and walls laid out first, then set course by course</span></div>
-      <div><b>Paint</b><span>Walls prepped, primed and painted to your colors</span></div>
-      <div><b>Flooring</b><span>Planks laid and base installed after the overhead work is done</span></div>
-      <div><b>Millwork &amp; fixtures</b><span>Cabinets from our own shop, then counters, fixtures and lights</span></div>
+      <div data-world="room:0"><b>Framing</b><span>Light-gauge studs set plumb and braced, with openings framed for doors and windows</span></div>
+      <div data-world="room:1"><b>Plumbing</b><span>Supply, drain and vent lines run in the walls through licensed trades</span></div>
+      <div data-world="room:2"><b>Electrical</b><span>Panel, boxes and wiring run through licensed trades</span></div>
+      <div data-world="room:3"><b>HVAC</b><span>Ductwork and grilles coordinated through licensed trades</span></div>
+      <div data-world="room:4"><b>Insulation</b><span>Every stud space filled before the walls close</span></div>
+      <div data-world="room:5"><b>Drywall</b><span>Sheets hung, taped and finished once the rough-ins are signed off</span></div>
+      <div data-world="room:6"><b>Tile</b><span>Floors and walls laid out first, then set course by course</span></div>
+      <div data-world="room:7"><b>Paint</b><span>Walls prepped, primed and painted to your colors</span></div>
+      <div data-world="room:8"><b>Flooring</b><span>Planks laid and base installed after the overhead work is done</span></div>
+      <div data-world="room:9"><b>Millwork &amp; fixtures</b><span>Cabinets from our own shop, then counters, fixtures and lights</span></div>
     </div>
   </div>
 </section>
@@ -526,7 +526,8 @@
 
 <script src="/config.js?v=823828ef" defer></script>
 <script src="/track.js?v=c45ba157" defer></script>
-<script src="/scenes.js?v=b9c550e9" defer></script>
+<script src="/scenes.js?v=5110526e" defer></script>
 <script src="/app.js?v=0f613be8" defer></script>
+<script src="/world.js?v=540dd136" defer></script>
 </body>
 </html>

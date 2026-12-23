@@ -85,7 +85,7 @@ function start(host) {
       let best = 0, bi = 0;
       for (let j = 0; j < h / 2; j++) for (let i = 0; i < w; i += 2) { const k = (j * w + i) * 4, l = val(k) + val(k + 1) + val(k + 2); if (l > best) { best = l; bi = j * w + i; } }
       const az = ((bi % w) + 0.5) / w * Math.PI * 2 - Math.PI, el = Math.max(0.5, (0.5 - (Math.floor(bi / w) + 0.5) / h) * Math.PI);
-      sun.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(320); sun.position.x += sun.target.position.x;
+      sun.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(320); sun.position.add(sun.target.position);
       const hz = Math.floor(h * 0.47), c = new THREE.Color(); let n = 0, cr = 0, cg = 0, cb = 0;
       for (let i = 0; i < w; i += 8) { const k = (hz * w + i) * 4; cr += val(k); cg += val(k + 1); cb += val(k + 2); n++; }
       c.setRGB(cr / n, cg / n, cb / n, THREE.LinearSRGBColorSpace); const m = Math.max(c.r, c.g, c.b); c.multiplyScalar(0.78 / m);
@@ -387,7 +387,8 @@ function start(host) {
   }
 
   const parts = [];
-  let place = ""; // "", or the extra scene on show: "dig" (sewer), "shop" (fabrication) or "room" (trade by trade)
+  let place = ""; // where the visitor is: "" (the site), "dig", "shop" (its shell is off) or "room" (trade by trade)
+  let growNow = 1; // how much of the shop floor or the room is built, 0-1
   const cursor = [0, 0, 0, 0, 0, 0, 0], lastStart = [0, 0, 0, 0, 0, 0, 0];
   const stageEnd = [0, 0, 0, 0, 0, 0, 0], craneEnd = [0, 0, 0, 0, 0, 0, 0];
   /* A part is one activity in a step. Options:
@@ -480,9 +481,6 @@ function start(host) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  const grid = new THREE.GridHelper(900, 180, 0xb4bec8, 0xb4bec8);
-  grid.material.transparent = true; grid.material.opacity = 0.04; grid.position.y = -0.6;
-  scene.add(grid);
 
   /* ================= 01 site work & utilities ================= */
   { const p = part(0, { from: "rise", dur: 1.2, label: "Clearing and grading the site" }); p.b(mat.soil).box(150, 0.2, 162, 0, -0.52, 31); p.done(); }
@@ -1375,7 +1373,7 @@ function start(host) {
       }
       const c = mesh(BLOBS[0], leaf[1], x, 11.2 * s, z); c.scale.setScalar(2.6 * s); p.add(c);
     });
-    [[-70, 110], [-35, 110], [0, 110], [35, 110], [70, 110], [0, 51], [0, 93], [-58, 36], [58, 36], [-120, 10], [112, 46]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.05 : 0.9));
+    [[-70, 110], [-35, 110], [0, 110], [35, 110], [70, 110], [0, 51], [0, 93], [-58, 36], [58, 36], [112, 46]].forEach(([x, z], i) => tree(x, z, i < 5 ? 1.05 : 0.9));
     const CONE = new THREE.ConeGeometry(0.5, 1, 5), ROCK = new THREE.DodecahedronGeometry(1, 0);
     const agave = M(0x6f8f86, { roughness: 0.7 }), rock = M(0x8a7f72, { roughness: 1 });
     for (let x = -X + 4; x < X + 4; x += 5.5) {
@@ -1614,14 +1612,16 @@ function start(host) {
     p.done();
   }
 
-  /* ---------- the fabrication shop beside the building ----------
-     Shown only with view.place "shop", rising piece by piece with view.grow, roof off, seen from the north-east:
+  /* ---------- the fabrication shop behind the building ----------
+     Closed up it is a metal building with the company name on it; with view.place "shop" the shell lifts away and the
+     floor comes in piece by piece (view.grow). Built around SX, then turned to face the site and set at SHOP:
      machining along the west wall, routing and plasma cutting in front, cabinetry in the middle,
      steel storage, press brake and welding along the south wall, a bridge crane over all of it. */
   let shopTick = null;
-  const SX = 140; // shop centre, east of the service drive
+  const SX = 140; // where the trade-by-trade room stands; the shop is drawn around it too, then moved
+  const SHOP = { x: -8, z: -128 };
   {
-    const p = part(6, { at: 0, from: "grow", gap: 0.007, dur: 0.55, place: "shop" });
+    const p = part(0, { at: 0, from: "grow", gap: 0.007, dur: 0.55, place: "shop" });
     const x = (v) => SX + v, HX = 36, HZ = 22, WH = 15;
     const wall = M(0x59636d, { metalness: 0.45, roughness: 0.5 }), rib = M(0x6c7782, { metalness: 0.5, roughness: 0.45 });
     const body = M(0xe4e7ea, { metalness: 0.2, roughness: 0.4 }), dark = M(0x2a2f35, { metalness: 0.5, roughness: 0.45 }), ply = M(0xd8b182, { roughness: 0.75 }), oak = M(0xa8703f, { roughness: 0.6 });
@@ -1629,7 +1629,6 @@ function start(host) {
     // floor, drive apron, walls (low on the camera's side), frame
     p.b(mat.concrete).box(HX * 2 + 2, 0.6, HZ * 2 + 2, SX, -0.35, 0);
     p.b(epoxy).box(HX * 2 - 1, 0.06, HZ * 2 - 1, SX, 0, 0);
-    p.b(mat.asphalt).box(14, 0.16, 22, x(-43), -0.45, 0).box(20, 0.16, 40, x(47), -0.45, -2);
     p.b(wall).box(0.5, WH, HZ * 2 + 0.5, x(-HX), WH / 2, 0).box(HX * 2 + 0.5, WH, 0.5, SX, WH / 2, HZ);
     p.b(wall).box(0.5, 2.6, 14, x(HX), 1.3, 15).box(0.5, 2.6, 14, x(HX), 1.3, -15).box(HX * 2 + 0.5, 2.6, 0.5, SX, 1.3, -HZ);
     for (let v = -HZ + 1.5; v < HZ; v += 2.2) p.b(rib).box(0.3, WH, 0.35, x(-HX + 0.35), WH / 2, v);
@@ -1742,7 +1741,25 @@ function start(host) {
     const N = small ? 36 : 70, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
     const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
     const sparks = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffb259, size: 0.75, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sparks.frustumCulled = false; p.add(sparks, { mode: "pop" });
-    p.done();
+    const face = (g) => { g.position.set(SHOP.x + SX, 0, SHOP.z); g.rotation.y = Math.PI; };
+    face(p.done());
+    { // the shell: four walls, roll-up doors, a gabled metal roof and the sign
+      const q = part(0, { at: 0, from: "drop", dur: 0.7, place: "shell" }), EH = 17, RH = 6.5, sheet = M(0x7c868f, { metalness: 0.5, roughness: 0.45 }); pbr(sheet, "corrugated_iron_02", 5, { diff: 0, nor: 1.1, ao: 0.4, rough: 0.6 });
+      const roofM = M(0x3a4148, { metalness: 0.55, roughness: 0.45 });
+      q.b(sheet).box(HX * 2 + 1, EH, 0.6, SX, EH / 2 - 0.3, HZ).box(HX * 2 + 1, EH, 0.6, SX, EH / 2 - 0.3, -HZ).box(0.6, EH, HZ * 2, x(-HX), EH / 2 - 0.3, 0).box(0.6, EH, HZ * 2, x(HX), EH / 2 - 0.3, 0);
+      for (const v of [-24, 0, 24]) { q.b(mat.roll).box(13, 11.4, 0.4, x(v), 5.4, -HZ - 0.25); q.b(dark).box(14, 0.7, 0.7, x(v), 11.4, -HZ - 0.3).box(0.6, 11.4, 0.7, x(v - 6.8), 5.4, -HZ - 0.3).box(0.6, 11.4, 0.7, x(v + 6.8), 5.4, -HZ - 0.3); }
+      q.b(mat.orange).box(HX * 2 + 1.2, 0.6, 0.5, SX, 12.6, -HZ - 0.2);
+      const tri = new THREE.Shape(); tri.moveTo(-HZ, 0); tri.lineTo(HZ, 0); tri.lineTo(0, RH); tri.closePath();
+      const ends = mesh(new THREE.ExtrudeGeometry(tri, { depth: HX * 2 + 0.4, bevelEnabled: false }), sheet, x(-HX - 0.2), EH - 0.35, 0); ends.rotation.y = Math.PI / 2; q.add(ends);
+      const sl = Math.hypot(HZ + 1.6, RH), an = Math.atan2(RH, HZ);
+      for (const k of [-1, 1]) { const r = mesh(new THREE.BoxGeometry(HX * 2 + 4, 0.45, sl), roofM, SX, EH + RH / 2 - 0.35, k * (HZ / 2 + 0.6)); r.rotation.x = k * an; q.add(r); }
+      const t = logoTex(256, "#f1f2f3", true), w = 26, h = w * t.image.height / t.image.width, sg2 = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), SX, 18.6, -HZ - 1.75); sg2.rotation.y = Math.PI;
+      q.add(sg2); q.b(dark).box(w + 0.8, h + 0.8, 0.4, SX, 18.6, -HZ - 1.5);
+      face(q.done());
+      const y = part(0, { at: 0, from: "drop", dur: 0.2, place: "world" });
+      y.b(mat.asphalt).box(80, 0.16, 18, SHOP.x, -0.45, SHOP.z + HZ + 10).box(14, 0.16, 34, 83, -0.47, -72).box(60, 0.16, 14, 60, -0.46, -90);
+      y.done();
+    }
 
     const cutAt = new THREE.Vector3();
     shopTick = (t, dt) => {
@@ -1765,15 +1782,14 @@ function start(host) {
   }
 
   /* ---------- the deep sewer dig west of the site ----------
-     Shown with view.place "dig": the ground opens and deepens, then the bedding, trench shield, concrete pipe,
-     manhole and a retaining wall come in piece by piece as the visitor scrolls (view.grow, 0 to 1). */
+     Always there: an open trench with bedding, shield, concrete pipe and manhole, and a retaining wall behind it. */
   const DX = -136, DZ = 22, PW = 33, PD = 12, DEEP = 11; // centre, half length, half width, depth
-  const flatGround = ground.geometry, openGround = (() => {
+  ground.geometry = (() => {
     const s = new THREE.Shape(); s.absarc(0, 0, 2400, 0, Math.PI * 2);
     const h = new THREE.Path(), y = -DZ; h.moveTo(DX - PW, y - PD); h.lineTo(DX - PW, y + PD); h.lineTo(DX + PW, y + PD); h.lineTo(DX + PW, y - PD); h.closePath();
     s.holes.push(h); return new THREE.ShapeGeometry(s, 48);
   })();
-  let pit = null, digTick = null;
+  let digTick = null;
   {
     { // sloped and benched sides, one ring after another down to the bottom
       const rings = [[PW, PD, 0], [PW - 1.5, PD - 3.2, -4.6], [PW - 1.8, PD - 5, -4.9], [PW - 3, PD - 6.6, -DEEP]], pos = [];
@@ -1783,9 +1799,9 @@ function start(host) {
       const b = rings.at(-1); quad(c(b, 0), c(b, 3), c(b, 2), c(b, 1));
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
       const m = pbr(M(0xa98a6c, { roughness: 1, side: THREE.DoubleSide }), "dry_ground_rocks", 9, { tint: 0.7, nor: 1.4, macro: 0.6 });
-      pit = mesh(g, m, DX, -0.62, DZ); pit.receiveShadow = true; pit.visible = false; scene.add(pit);
+      const pit = mesh(g, m, DX, -0.62, DZ); pit.receiveShadow = true; scene.add(pit);
     }
-    const p = part(0, { until: 1, at: 0, from: "grow", gap: 0.03, dur: 0.6, place: "dig" });
+    const p = part(0, { at: 0, from: "grow", gap: 0.004, dur: 0.6, place: "world" });
     const x = (v) => DX + v, z = (v) => DZ + v, BOT = -DEEP - 0.6;
     const conc = pbr(M(0xd4d1ca, { roughness: 0.9, side: THREE.DoubleSide }), "concrete_floor_02", 7, { diff: 0.35, nor: 0.5, ao: 0.3 });
     const gravel = M(0x8f8b84, { roughness: 1 }), shield = M(0xe9b53a, { metalness: 0.3, roughness: 0.5 }), form = M(0xc99a5e, { roughness: 0.75 });
@@ -1840,20 +1856,19 @@ function start(host) {
       worker(p, [x(19), -0.4, z(PD + 3)], Math.PI + 0.5, "point"); worker(p, [x(20), -0.4, wz + 3], Math.PI, "hammer"); worker(p, [x(-28), -0.4, z(PD + 3)], 0, "walk", { walk: [x(6), z(PD + 3)], speed: 2.6 });
     });
     p.done();
-    digTick = (t, grow) => {
-      pit.scale.y = Math.max(0.02, easeInOut(Math.min(1, grow / 0.42)));
+    digTick = (t) => {
       boom2.rotation.x = Math.sin(t * 0.5) * 0.05 - 0.12;
       hang.position.y = -3.4 + Math.sin(t * 0.5) * 0.7; hang.rotation.y = Math.sin(t * 0.37) * 0.07;
     };
   }
 
-  /* ---------- trade by trade: one room, opened up, built in order as the visitor scrolls ----------
-     view.place "room", standing where the shop stands. Restroom on the left, break room on the right.
-     Each trade is its own part with a window of the scroll: win [start, finished, leaves]. */
+  /* ---------- trade by trade: one room, opened up, built trade by trade ----------
+     view.place "room", east of the site. Restroom on the left, break room on the right.
+     Each trade is its own part with a window of view.grow: win [start, finished, leaves]. */
   {
     const T = 10, x = (v) => SX + v, WX = 16, WZ = 11, H = 11, PX = -2, PZ = 1; // half sizes, wall height, partition line and its front end
-    const trade = (i, from, gap, dur = 0.5) => part(6, { at: 0, from, gap, dur, place: "room", win: [(i - 0.12) / T, (i + 0.5) / T, 9] });
-    const crewOf = (i) => part(6, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [(i - 0.1) / T, (i + 0.1) / T, (i + 0.86) / T] }); // a trade's people and materials leave with it
+    const trade = (i, from, gap, dur = 0.5) => part(0, { at: 0, from, gap, dur, place: "room", win: [(i - 0.12) / T, (i + 0.5) / T, 9] });
+    const crewOf = (i) => part(0, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [(i - 0.1) / T, (i + 0.1) / T, (i + 0.86) / T] }); // a trade's people and materials leave with it
     const copper = M(0xb8703c, { metalness: 0.85, roughness: 0.3 }), pvc = M(0xeff0ee, { roughness: 0.4 }), boxBlue = M(0x3a78d6, { roughness: 0.5 }), wire = M(0xe6c34a, { roughness: 0.5 });
     const batt = M(0xe9b7ae, { roughness: 1 }), board = M(0xb9bec2, { roughness: 0.95 }), mud = M(0xf3f3f0, { roughness: 0.95 });
     const tileW = M(0xe3e8e8, { roughness: 0.12, metalness: 0.05 }), tileA = M(0x2f5a63, { roughness: 0.14, metalness: 0.1 }), tileF = [M(0x565d63, { roughness: 0.35 }), M(0x666d73, { roughness: 0.35 })];
@@ -1862,7 +1877,7 @@ function start(host) {
     const WIN = [4.2, 11, 4, 8.6]; // window in the back wall: x from, x to, sill, head
     const bays = []; // stud spaces [along, wall]
     { // the slab is there from the start
-      const p = part(6, { at: 0, from: "rise", dur: 0.4, place: "room", win: [-1, 0, 9] });
+      const p = part(0, { at: 0, from: "rise", dur: 0.4, place: "room", win: [-1, 0, 9] });
       p.b(mat.concrete).box(WX * 2 + 3, 0.8, WZ * 2 + 3, SX, -0.35, 0); p.done();
     }
     { // 1 framing: tracks, studs 16 in. on centre, window header and sill
@@ -1989,9 +2004,162 @@ function start(host) {
       p.c(mat.white).rod([x(14.4), 0.2, 7.6], [x(14.4), 1.8, 7.6], 0.8); p.b(mat.plant, new THREE.IcosahedronGeometry(0.5, 1)).box(3, 3.4, 3, x(14.4), 3.3, 7.6);
       p.b(mat.lamp).box(0.2, 0.2, 3.4, x(PX + 0.6), 8.6, 0 - 1.6);
       p.done();
-      const c = part(6, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [0.89, 0.93, 9] });
+      const c = part(0, { at: 0, from: "pop", gap: 0.05, dur: 0.4, place: "room", win: [0.89, 0.93, 9] });
       worker(c, [x(0.6), 0.15, 5.4], 2.4, "look", { look: { noVest: true, skin: 1, pants: 0 } }); worker(c, [x(3), 0.15, 8.2], 2.9, "point"); c.done();
     }
+  }
+
+  /* ---------- the ranch around the job: pasture, corral, horses, cattle, crops, barn, windmill, desert plants ----------
+     Always there. Animals are instanced: three draws for each species however many there are. */
+  let ranchTick = null;
+  {
+    let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, few = small || iOS;
+    const still = (m, geo) => new Batch(m, geo || UNIT, { slot: () => 0, mode: "drop", dur: 0 });
+    const put = (b, cast = false) => { if (!b.list.length) return null; const im = new THREE.InstancedMesh(b.geo, b.m, b.list.length); b.list.forEach((mm, i) => im.setMatrixAt(i, mm)); im.computeBoundingSphere(); im.castShadow = cast; im.receiveShadow = true; scene.add(im); return im; };
+    const wood = M(0x6d5138, { roughness: 0.95 }), grey = M(0x8b7a66, { roughness: 0.95 }), tin = M(0x9aa0a3, { metalness: 0.6, roughness: 0.45 }), hay = M(0xc9a558, { roughness: 1 }), water = M(0x3d5f6e, { roughness: 0.08, metalness: 0.3 });
+
+    // grass: soft-edged patches lying on the desert floor
+    const grassTex = (a, b) => { const t = tex(512, 512, (g, w, h) => {
+      const im = g.createImageData(w, h), d = im.data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, u = x / w * 2 - 1, v = y / h * 2 - 1, r = Math.hypot(u, v) + 0.09 * Math.sin(Math.atan2(v, u) * 5 + 1) + 0.06 * Math.sin(Math.atan2(v, u) * 11), n = rnd(), k = 0.5 + 0.5 * Math.sin(x * 0.045 + Math.sin(y * 0.03) * 2) * Math.cos(y * 0.05);
+        for (let c = 0; c < 3; c++) d[i + c] = (a[c] + (b[c] - a[c]) * k) * (0.82 + n * 0.3); d[i + 3] = 255 * Math.max(0, Math.min(1, (0.93 - r) * 3.2)) * (0.72 + n * 0.28); }
+      g.putImageData(im, 0, 0); }); return t; };
+    const flat = (w, d, x, z, map, y = -0.55, rot = 0) => { const o = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), x, y, z); o.rotation.set(-Math.PI / 2, 0, rot); o.receiveShadow = true; o.renderOrder = -1; scene.add(o); return o; };
+    const dry = grassTex([122, 116, 62], [92, 104, 50]), green = grassTex([86, 104, 48], [66, 92, 42]);
+    flat(300, 250, -90, -262, dry, -0.56, 0.2); flat(330, 260, 150, -300, green, -0.57, -0.3); flat(280, 330, 300, -30, dry, -0.56, 0.1); flat(420, 200, 90, 262, dry, -0.56, 0.05);
+
+    // rail fences
+    const rail = (pts, posts = still(wood), rails = still(wood)) => {
+      for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 9));
+        for (let k = 0; k <= n; k++) posts.box(0.6, 5.4, 0.6, a[0] + (b[0] - a[0]) * k / n, 1.9, a[1] + (b[1] - a[1]) * k / n);
+        for (const y of [1.2, 2.7, 4.2]) rails.beam([a[0], y, a[1]], [b[0], y, b[1]], 0.22, 0.42); }
+      put(posts, true); put(rails, true);
+    };
+    rail([[-140, -190], [-30, -190], [-30, -272], [-140, -272], [-140, -190]]); // corral
+    rail([[78, -200], [78, -250], [96, -370], [260, -370], [260, -190], [78, -190]]); // cattle pasture
+    rail([[205, -95], [380, -95], [380, 60], [205, 60], [205, -95]]);
+    rail([[-60, 168], [250, 168]]);
+
+    // barn: weathered boards, tin roof, big doors
+    { const B = new THREE.Group(), w = 44, d = 34, h = 15, rh = 11;
+      B.add(mesh(new THREE.BoxGeometry(w, h, d), grey, 0, h / 2 - 0.6, 0));
+      const gable = new THREE.Shape(); gable.moveTo(-d / 2, 0); gable.lineTo(d / 2, 0); gable.lineTo(0, rh); gable.closePath();
+      const gg = new THREE.ExtrudeGeometry(gable, { depth: w, bevelEnabled: false }), g = mesh(gg, grey, -w / 2, h - 0.6, 0); g.rotation.y = Math.PI / 2; B.add(g);
+      const sl = Math.hypot(d / 2 + 2, rh + 1.3), an = Math.atan2(rh, d / 2);
+      for (const s of [-1, 1]) { const r = mesh(new THREE.BoxGeometry(w + 3, 0.4, sl), tin, 0, h + rh / 2 - 0.7, s * (d / 4 + 0.6)); r.rotation.x = s * an; B.add(r); }
+      for (const s of [-1, 1]) { B.add(mesh(new THREE.BoxGeometry(12, 11, 0.3), wood, s * 0, 4.9, s * (d / 2 + 0.1))); for (const a of [-1, 1]) { const x = mesh(new THREE.BoxGeometry(0.5, 15.6, 0.2), mat.white, 0, 4.9, s * (d / 2 + 0.35)); x.rotation.z = a * 0.83; B.add(x); } for (const e of [-6, 6]) B.add(mesh(new THREE.BoxGeometry(0.6, 11, 0.3), mat.white, e, 4.9, s * (d / 2 + 0.3))); B.add(mesh(new THREE.BoxGeometry(12.6, 0.6, 0.3), mat.white, 0, 10.6, s * (d / 2 + 0.3))); }
+      const bat = still(wood); for (let x = -w / 2; x <= w / 2; x += 2.2) bat.box(0.25, h, d + 0.24, x, h / 2 - 0.6, 0);
+      const im = new THREE.InstancedMesh(UNIT, wood, bat.list.length); bat.list.forEach((m, i) => im.setMatrixAt(i, m)); B.add(im);
+      B.traverse((o) => { o.castShadow = o.receiveShadow = true; }); B.position.set(22, 0, -224); B.rotation.y = 0.35; scene.add(B); }
+    // round hay bales
+    const bale = still(hay, CYL); for (const [x, z] of [[52, -206], [58, -210], [55, -217], [-10, -206], [150, -205], [158, -207], [230, -84], [238, -82]]) { const a = rnd() * 3, c = Math.cos(a) * 2.2, s = Math.sin(a) * 2.2; bale.rod([x - c, 1.9, z - s], [x + c, 1.9, z + s], 2.5); } put(bale, true);
+
+    // windmill pumping into a stock tank
+    const wheel = new THREE.Group();
+    { const T = new THREE.Group(), leg = still(tin), H = 34;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) leg.beam([a * 4, -0.6, b * 4], [a * 0.5, H, b * 0.5], 0.3);
+      for (let k = 0; k < 5; k++) { const y0 = k * 6.6, y1 = y0 + 6.6, r = (y) => 4 - 3.5 * y / H; for (let s = 0; s < 4; s++) { const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]], p = c[s], q = c[(s + 1) % 4]; leg.beam([p[0] * r(y1), y1, p[1] * r(y1)], [q[0] * r(y1), y1, q[1] * r(y1)], 0.16); leg.beam([p[0] * r(y0), y0, p[1] * r(y0)], [q[0] * r(y1), y1, q[1] * r(y1)], 0.1); } }
+      const im = new THREE.InstancedMesh(UNIT, tin, leg.list.length); leg.list.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; T.add(im);
+      const vane = still(tin); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; dummy.position.set(Math.cos(a) * 4.4, Math.sin(a) * 4.4, 0); dummy.rotation.set(0, 0, a); dummy.rotateX(0.55); dummy.scale.set(4.4, 1.15, 0.06); vane._push(); }
+      const vi = new THREE.InstancedMesh(UNIT, tin, 18); vane.list.forEach((m, i) => vi.setMatrixAt(i, m)); vi.castShadow = true; wheel.add(vi, mesh(new THREE.TorusGeometry(5, 0.09, 5, 30), tin), mesh(new THREE.SphereGeometry(0.7, 10, 8), tin));
+      wheel.position.set(0, H + 1, 2.4); T.add(wheel, mesh(new THREE.BoxGeometry(0.3, 0.3, 11), tin, 0, H + 1, -3), mesh(new THREE.BoxGeometry(0.1, 3.6, 5), mat.orange, 0, H + 1, -9.5));
+      T.add(mesh(new THREE.CylinderGeometry(7, 7, 2.4, 28, 1, true), tin, 14, 0.6, 3), mesh(new THREE.CircleGeometry(6.8, 28).rotateX(-Math.PI / 2), water, 14, 1.4, 3));
+      T.position.set(-8, 0, -250); T.rotation.y = 0.7; scene.add(T); }
+
+    // crops: rows of chile and cotton, a tractor working the turn rows
+    const soilRows = tex(64, 64, (g) => { g.fillStyle = "#5d4532"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#6f5540"; g.fillRect(0, 0, 26, 64); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.12})`; g.fillRect(rnd() * 64, rnd() * 64, 3, 3); } });
+    const bush = new THREE.IcosahedronGeometry(0.5, 0),  leafA = M(0x4d6236, { roughness: 0.9 }), leafB = M(0x66743f, { roughness: 0.9 }), boll = M(0xf1eee6, { roughness: 0.9 });
+    const crop = (cx, cz, w, d, m, extra) => {
+      const t = soilRows.clone(); t.repeat.set(w / 7, 1); t.needsUpdate = true;
+      const o = mesh(new THREE.PlaneGeometry(w + 6, d + 8), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), cx, -0.53, cz); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; scene.add(o);
+      const b = still(m, bush), e = extra && still(extra, bush), step = few ? 6.4 : 4.2;
+      for (let x = -w / 2 + 3; x < w / 2; x += 7) for (let z = -d / 2; z < d / 2; z += step) { const s = 2.6 + rnd() * 1.1, X = cx + x + (rnd() - 0.5) * 0.5, Z = cz + z; b.box(s, s * 0.85, few ? step : s * 1.35, X, 0.5, Z, rnd() * 0.5); if (e && rnd() < 0.5) e.box(0.7, 0.7, 0.7, X + (rnd() - 0.5) * 2, 1.7, Z); }
+      put(b); if (e) put(e);
+    };
+    crop(-262, -190, 150, 150, leafA); crop(-262, 262, 170, 180, leafB, boll); crop(420, -270, 180, 190, leafB, boll);
+    { const g = new THREE.Group(), body = VM.orange;
+      g.add(mesh(new RoundedBoxGeometry(2.6, 2.4, 6.4, 2, 0.3), body, 0, 4, 2.6), mesh(new THREE.BoxGeometry(1.8, 1, 9), mat.steelDark, 0, 2.6, 0.6), mesh(new RoundedBoxGeometry(4.4, 4.4, 4.2, 2, 0.3), VM.glass, 0, 6.8, -1.6), mesh(new RoundedBoxGeometry(4.9, 0.4, 4.8, 2, 0.15), mat.white, 0, 9.2, -1.6), mesh(new THREE.CylinderGeometry(0.2, 0.2, 3, 8), mat.steelDark, 1, 6.4, 3.4));
+      const tyre = (r, w, x, z) => { const o = mesh(new THREE.CylinderGeometry(r, r, w, 20), mat.rubber, x, r, z); o.rotation.z = Math.PI / 2; const c = mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.1, 14), mat.white, x, r, z); c.rotation.z = Math.PI / 2; g.add(o, c); };
+      for (const s of [-1, 1]) { tyre(3, 1.7, s * 3.1, -2); tyre(1.9, 1.2, s * 2.6, 4.2); }
+      for (let i = -4; i <= 4; i++) g.add(mesh(new THREE.BoxGeometry(0.3, 2.2, 0.3), mat.steelDark, i * 1.7, 1, -7.4)); g.add(mesh(new THREE.BoxGeometry(15, 0.5, 0.6), mat.steelDark, 0, 2.2, -7.4), mesh(new THREE.BoxGeometry(0.5, 0.5, 4), mat.steelDark, 0, 2.2, -5.6));
+      mergeByMat(g); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      drive(null, g, [[-345, -108], [-180, -108], [-180, -272], [-345, -272], [-345, -108]], 9, { s0: 60 }); }
+
+    // animals: one merged, vertex-colored mesh each for the trunk, the neck and head, and a leg
+    const paint = (geo, c, mtx) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (mtx) g.applyMatrix4(mtx); const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
+    const join = (gs) => { const out = new THREE.BufferGeometry(); for (const k of ["position", "normal", "color"]) { const n = gs.reduce((s, g) => s + g.attributes[k].array.length, 0), a = new Float32Array(n); let o = 0; for (const g of gs) { a.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return out; };
+    const ball = new THREE.SphereGeometry(1, few ? 8 : 10, few ? 6 : 7);
+    const blob = (c, x, y, z, rx, ry, rz, tilt = 0) => paint(ball, c, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, 0)), new THREE.Vector3(rx, ry, rz)));
+    const limb = (c, a, b, r0, r1) => { const A = V(a), B = V(b), L = A.distanceTo(B), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); return paint(new THREE.CylinderGeometry(r1, r0, L, 7, 1), c, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1))); };
+    const W1 = 0xffffff, DK = 0x1c1611, HOOF = 0x2a241e;
+    const HORSE = { hip: 3.35, legs: [[-0.52, 1.75], [0.52, 1.75], [-0.55, -1.85], [0.55, -1.85]], neckAt: [0, 4.75, 1.95], graze: 1.55, up: 0.05,
+      trunk: join([blob(W1, 0, 4.15, 0, 0.92, 1.08, 2.35), blob(W1, 0, 4.3, 1.65, 0.86, 1.12, 1.05), blob(W1, 0, 4.4, -1.75, 0.98, 1.12, 1.15), blob(W1, 0, 3.55, 1.7, 0.72, 0.9, 0.8), limb(DK, [0, 5, -2.65], [0, 4.2, -3.25], 0.16, 0.26), limb(DK, [0, 4.25, -3.22], [0, 1.9, -3.3], 0.27, 0.08)]),
+      neck: join([limb(W1, [0, -0.35, -0.35], [0, 2.05, 1.35], 0.78, 0.42), limb(W1, [0, -0.6, 0.1], [0, 1.6, 1.4], 0.6, 0.36), blob(W1, 0, 2.05, 1.6, 0.4, 0.52, 0.62, 0.5), limb(W1, [0, 1.95, 1.75], [0, 1.05, 2.85], 0.38, 0.25), blob(0x6b5c50, 0, 0.98, 2.9, 0.27, 0.28, 0.32), limb(W1, [-0.2, 2.4, 1.35], [-0.24, 2.95, 1.35], 0.12, 0.02), limb(W1, [0.2, 2.4, 1.35], [0.24, 2.95, 1.35], 0.12, 0.02), ...[0, 1, 2, 3, 4].map((i) => blob(DK, 0, 0.35 + i * 0.48, -0.32 + i * 0.36, 0.13, 0.46, 0.3, 0.6))]),
+      leg: join([limb(W1, [0, 0.4, 0], [0, -1.35, 0.06], 0.42, 0.21), blob(W1, 0, -1.38, 0.06, 0.2, 0.22, 0.22), limb(0x57483c, [0, -1.4, 0.05], [0, -2.95, 0], 0.17, 0.13), limb(HOOF, [0, -2.95, 0.02], [0, -3.35, 0.1], 0.17, 0.25)]) };
+    const COW = { hip: 2.75, legs: [[-0.7, 1.9], [0.7, 1.9], [-0.7, -2], [0.7, -2]], neckAt: [0, 4, 2.4], graze: 1.05, up: 0.12,
+      trunk: join([blob(W1, 0, 3.75, 0, 1.22, 1.25, 2.75), blob(W1, 0, 3.9, 1.8, 1.08, 1.3, 1.1), blob(W1, 0, 3.95, -1.9, 1.15, 1.2, 1.15), blob(W1, 0, 2.95, 2.2, 0.5, 0.85, 0.7), limb(W1, [0, 4.8, -2.95], [0, 2.2, -3.15], 0.12, 0.07), blob(DK, 0, 1.95, -3.15, 0.16, 0.4, 0.16)]),
+      neck: join([limb(W1, [0, -0.2, -0.4], [0, 0.6, 1.3], 0.95, 0.55), blob(W1, 0, 0.7, 1.7, 0.5, 0.55, 0.7, 0.5), limb(W1, [0, 0.6, 1.9], [0, -0.05, 2.75], 0.45, 0.33), blob(0x57483f, 0, -0.1, 2.8, 0.34, 0.28, 0.28), ...[-1, 1].flatMap((s) => [limb(0xe8dcc4, [s * 0.35, 1.1, 1.5], [s * 1.7, 1.25, 1.55], 0.16, 0.12), limb(0xd8c7a6, [s * 1.7, 1.25, 1.55], [s * 2.7, 1.95, 1.75], 0.12, 0.02), blob(W1, s * 0.7, 0.85, 1.4, 0.4, 0.17, 0.12)])]),
+      leg: join([limb(W1, [0, 0.4, 0], [0, -1.2, 0], 0.46, 0.25), limb(W1, [0, -1.2, 0], [0, -2.4, 0], 0.23, 0.17), limb(HOOF, [0, -2.4, 0], [0, -2.75, 0.06], 0.2, 0.27)]) };
+    const hide = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+    const shade = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const _o = new THREE.Object3D(), _n = new THREE.Object3D(), _t = new THREE.Matrix4(); _n.rotation.order = "YXZ";
+    const herd = (K, list, ys = 1.25) => {
+      const n = list.length, col = new THREE.Color(), im = (g, c) => { const o = new THREE.InstancedMesh(g, hide, c); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; scene.add(o); return o; }; // grounded by a soft patch of shade, not the sun's shadow map
+      const trunk = im(K.trunk, n), neck = im(K.neck, n), legs = im(K.leg, n * 4), ao = new THREE.InstancedMesh(shade, mat.ao, n); ao.frustumCulled = false; scene.add(ao);
+      list.forEach((a, i) => { col.set(a.c); trunk.setColorAt(i, col); neck.setColorAt(i, col); for (let k = 0; k < 4; k++) legs.setColorAt(i * 4 + k, col); a.ph = rnd() * 40; a.s = (a.s || 1) * ys; });
+      return (t) => { list.forEach((a, i) => {
+        const k = t + a.ph; let go = 0, down;
+        if (a.loop) { const [cx, cz, rx, rz, v] = a.loop, w = v / ((rx + rz) / 2), th = k * w; a.x = cx + Math.cos(th) * rx; a.z = cz + Math.sin(th) * rz; a.r = Math.atan2(-Math.sin(th) * rx * Math.sign(w), Math.cos(th) * rz * Math.sign(w)); go = Math.abs(v); down = K.up + 0.12 + Math.sin(k * go * 0.9) * 0.05; }
+        else { const q = Math.sin(k * 0.13) + 0.35 * Math.sin(k * 0.31); down = K.up + (K.graze - K.up) * Math.min(1, Math.max(0, q * 2.2 + 0.9)); if (down > 1) down += Math.sin(k * 3) * 0.03; } // heads go down to graze and come up to look around
+        _o.position.set(a.x, -0.55 + (go > 5 ? Math.abs(Math.sin(k * go * 0.45)) * 0.35 : 0), a.z); _o.rotation.set(0, a.r, 0); _o.scale.setScalar(a.s); _o.updateMatrix(); trunk.setMatrixAt(i, _o.matrix);
+        _n.position.fromArray(K.neckAt); _n.rotation.set(down, go ? 0 : Math.sin(k * 0.21) * 0.25, 0); _n.updateMatrix(); neck.setMatrixAt(i, _t.multiplyMatrices(_o.matrix, _n.matrix));
+        for (let j = 0; j < 4; j++) { const [lx, lz] = K.legs[j]; _n.position.set(lx, K.hip, lz); _n.rotation.set(go ? Math.sin(k * go * 0.9 + (j === 0 || j === 3 ? 0 : Math.PI)) * Math.min(0.65, 0.16 + go * 0.05) : (j % 2 ? 0.06 : -0.05), 0, 0); _n.updateMatrix(); legs.setMatrixAt(i * 4 + j, _t.multiplyMatrices(_o.matrix, _n.matrix)); }
+        _n.position.set(0, 0.06, 0); _n.rotation.set(0, 0, 0); _n.scale.set(4.4, 1, 8.4); _n.updateMatrix(); ao.setMatrixAt(i, _t.multiplyMatrices(_o.matrix, _n.matrix)); _n.scale.setScalar(1);
+      }); for (const m of [trunk, neck, legs, ao]) m.instanceMatrix.needsUpdate = true; };
+    };
+    const BAY = 0x6e3d20, CHEST = 0x8f4d26, BUCK = 0xc09a5c, GREY = 0xc8c4bc, BLACK = 0x2c2521, PALO = 0xd0a565;
+    const horses = [
+      { loop: [-85, -231, 40, 28, 9], c: CHEST }, { loop: [-85, -231, 34, 23, 9.4], c: GREY }, { loop: [-85, -231, 47, 34, 4], c: BUCK }, // two trotting, one ridden around the rail
+      { x: -72, z: -232, r: 2.2, c: BAY }, { x: -94, z: -226, r: 0.6, c: PALO }, { x: -86, z: -240, r: -1.2, c: BLACK, s: 0.95 },
+      { x: 232, z: -52, r: 1.1, c: BAY }, { x: 246, z: -40, r: -2.2, c: PALO }, { x: 243, z: -52, r: 0.2, c: CHEST, s: 0.66 }, { x: 290, z: 12, r: 2.8, c: GREY }, { loop: [300, -20, 58, 42, 7], c: BLACK },
+      { x: 60, z: 192, r: -0.9, c: BUCK }, { x: 76, z: 200, r: 1.7, c: BAY }];
+    const LH = [0x7d3d1e, 0xb98a5a, 0x3a2a20, 0xd9cdb8, 0x94552c], cattle = [];
+    for (let i = 0; i < (few ? 9 : 16); i++) cattle.push({ x: 104 + (i % 5) * 30 + rnd() * 16, z: -345 + ((i / 5) | 0) * 38 + rnd() * 20, r: rnd() * 6.3, c: LH[i % 5], s: i % 6 === 4 ? 0.6 : 1 });
+    for (let i = 0; i < 6; i++) cattle.push({ x: 110 + i * 22 + rnd() * 10, z: 190 + rnd() * 50, r: rnd() * 6.3, c: LH[(i * 2) % 5] });
+    cattle.push({ loop: [180, -280, 70, 60, 2.2], c: LH[0] });
+    const hTick = herd(HORSE, horses), cTick = herd(COW, cattle);
+
+    // the rider on the buckskin
+    const R = person({ noVest: true, top: M(0x7f3f2a, { roughness: 0.9 }), skin: 1, pants: 0 }), felt = M(0xd9c3a0, { roughness: 0.9 });
+    { const b = mesh(new THREE.CylinderGeometry(1, 1, 0.09, 18), felt, 0, 2.98, 0); b.scale.z = 1.25; const c = mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.62, 14), felt, 0, 3.26, 0); R.body.add(b, c);
+      R.root.add(mesh(new RoundedBoxGeometry(1.5, 0.35, 1.9, 2, 0.15), M(0x5a3420, { roughness: 0.6 }), 0, 2.75, 0));
+      R.legL.rotation.set(-0.55, 0, -0.42); R.legR.rotation.set(-0.55, 0, 0.42); R.armL.rotation.x = -0.75; R.armR.rotation.x = -0.75; R.root.scale.setScalar(1.25); scene.add(R.root); }
+
+    // desert plants: yucca, creosote and prickly pear
+    const SP = new THREE.ConeGeometry(0.5, 1, 4), yuc = still(M(0x7d8f5c, { roughness: 0.8 }), SP), stalk = still(M(0xcfc39a, { roughness: 0.9 }), CYL), creo = still(M(0x5d6a38, { roughness: 1 }), bush), pad = still(M(0x6d8a4f, { roughness: 0.8 }), ball), trunkB = still(M(0x6a5640, { roughness: 1 }), CYL);
+    const open = (x, z) => !(x > -350 && x < 170 && z > -170 && z < 160) && !(z > 105 && z < 152) && !(x > -145 && x < 270 && z < -180 && z > -380) && !(x > 195 && x < 390 && z > -100 && z < 70) && !(x < -165 && x > -360 && z > 150 && z < 365) && !(x < -175 && x > -350 && z < -100 && z > -280) && !(x > 320 && x < 520 && z < -165 && z > -375);
+    const own = [[-95, -118], [-118, -96], [100, -110], [-150, -62], [-105, 70], [-150, 84], [104, 76], [118, 96], [-190, 80], [-200, -20], [-128, -150], [84, -150], [180, 90], [170, -70]];
+    for (let i = 0; i < (few ? 170 : 420); i++) {
+      let x, z; if (i < own.length) [x, z] = own[i]; else { const a = rnd() * 6.283, r = 130 + Math.pow(rnd(), 0.7) * 760; x = Math.cos(a) * r; z = Math.sin(a) * r; if (!open(x, z)) continue; }
+      const k = rnd();
+      if (k < 0.34) { const h = 1 + rnd() * 3.4; trunkB.rod([x, -0.6, z], [x, h, z], 0.42); for (let j = 0; j < 14; j++) { const a = j * 0.9 + rnd(), up = -0.4 + rnd() * 2.4, l = 1.6 + rnd() * 0.7; yuc.rod([x, h, z], [x + Math.cos(a) * l, h + up, z + Math.sin(a) * l], 0.17); } if (rnd() < 0.4) { stalk.rod([x, h, z], [x + 0.3, h + 4.6, z], 0.09); stalk.box(0.9, 2, 0.9, x + 0.3, h + 4.8, z); } }
+      else if (k < 0.82) { const s = 2.4 + rnd() * 2.6; creo.box(s, s * 0.75, s, x, s * 0.25 - 0.4, z, rnd() * 3).box(s * 0.7, s * 0.6, s * 0.7, x + s * 0.4, s * 0.25 - 0.3, z + s * 0.2, rnd() * 3); }
+      else for (let j = 0; j < 7; j++) pad.box(0.95, 1.1, 0.24, x + (rnd() - 0.5) * 3, 0.2 + rnd() * 1.7, z + (rnd() - 0.5) * 2.4, rnd() * 3);
+    }
+    put(yuc); put(stalk); put(creo); put(pad); put(trunkB);
+
+    // the mountains on the horizon
+    { const N = few ? 90 : 180, RW = 7, pos = [], idx = [], col = [], c = new THREE.Color();
+      const ridge = (a) => 70 + 120 * Math.pow(Math.max(0, Math.sin(a * 1.5 + 2.4)), 1.4) + 46 * Math.abs(Math.sin(a * 7.3 + 1)) + 28 * Math.abs(Math.sin(a * 17.7)) + 12 * Math.abs(Math.sin(a * 41));
+      for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (let j = 0; j <= RW; j++) { const k = j / RW, up = k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4, r = 1500 + k * 620, h = ridge(a) * Math.pow(up, 1.25) * (0.86 + 0.28 * Math.abs(Math.sin(a * 53 + j * 2.1))); pos.push(Math.cos(a) * r, h - 2, Math.sin(a) * r); c.setHSL(0.065, 0.24, 0.27 + 0.1 * up + 0.05 * Math.sin(a * 31 + j)); col.push(c.r, c.g, c.b); } }
+      for (let i = 0; i < N; i++) for (let j = 0; j < RW; j++) { const a = i * (RW + 1) + j, b = a + RW + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const o = mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }), 0, 0, 0); scene.add(o); }
+
+    ranchTick = (t) => {
+      hTick(t); cTick(t); wheel.rotation.z = t * 0.9;
+      const h = horses[2]; R.root.position.set(h.x, 2.65 + Math.sin(t * 3.6) * 0.06, h.z); R.root.rotation.y = h.r; R.root.translateZ(-0.2);
+    };
   }
 
   function crewTick(t) {
@@ -2083,13 +2251,13 @@ function start(host) {
   };
 
   function tickParts(t, dt) {
-    const grown = view?.grow ?? 1;
+    const grown = growNow;
     for (const p of parts) {
-      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.place || p.place === place) && (!p.win || grown < p.win[2]);
+      const on = p.stage <= stage && stage < p.until && (!p.crane || placed[p.stage]) && !(p.cut && cutaway) && (!p.place || p.place === "world" || (p.place === "shell" ? place !== "shop" : p.place === place)) && (!p.win || grown < p.win[2]);
       let local;
       if (!on) local = -Infinity;
       else if (p.win) local = grown < p.win[0] ? -1 : Math.min(1, (grown - p.win[0]) / (p.win[1] - p.win[0])) * (p.span + 0.02);
-      else if (p.place) local = (view?.grow ?? 1) * (p.span + 0.02); // the scroll builds it
+      else if (p.place) local = p.place === "shop" ? growNow * (p.span + 0.02) : Infinity;
       else if (p.stage < stage) local = Infinity;
       else local = t - (p.crane ? placedAt[p.stage] : stageAt) - p.start;
       const key = !on ? "off" : local === Infinity || local > p.span ? "full" : "";
@@ -2144,7 +2312,7 @@ function start(host) {
   /* ---------- camera & controls ---------- */
   const FRAME = [[0.9, 2], [0.8, 2], [0.98, 16], [0.95, 14], [0.9, 12], [0.86, 12], [1.0, 8]];
   const HOME = 0.6;
-  let az = HOME, pol = 1.14, userAt = -1e9, dragging = false, lastX = 0, lastY = 0, spin = 0;
+  let az = HOME, pol = 1.17, userAt = -1e9, dragging = false, lastX = 0, lastY = 0, spin = 0;
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   const target = new THREE.Vector3(0, 6, 18), tGoal = new THREE.Vector3();
   let rMul = FRAME[0][0];
@@ -2152,7 +2320,8 @@ function start(host) {
   let zoom = 1, zoomGoal = 1;
   const ZMIN = 0.45, ZMAX = 1.6;
   let cutaway = false; // true = roof lifted off ("Look inside")
-  const zMin = () => (cutaway ? 0.18 : exploring ? 0.32 : ZMIN); // with the roof on, stop before the camera goes through it
+  let uAz = 0, uPol = 0; // how far the visitor has turned away from the view the page set
+  const zMin = () => (view?.world ? 0.5 : cutaway ? 0.18 : exploring ? 0.32 : ZMIN); // with the roof on, stop before the camera goes through it
   const zoomBy = (f) => { zoomGoal = Math.min(ZMAX, Math.max(zMin(), zoomGoal * f)); userAt = performance.now(); host.closest(".hero")?.classList.add("touched"); wake(); };
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoomBy(+b.dataset.zoom > 0 ? 0.8 : 1.25)));
   // Explore mode: like a game controller toggle. On: the scroll wheel zooms and a finger drags freely.
@@ -2172,19 +2341,92 @@ function start(host) {
   el.addEventListener("pointerdown", (e) => {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) { pinch0 = spread(); pinchZoom = zoomGoal; dragging = false; return; }
+    downX = e.clientX; downY = e.clientY; downAt = performance.now(); tip(null);
     dragging = true; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); host.classList.add("grab");
     host.closest(".hero")?.classList.add("touched");
   });
   el.addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2 && pinch0) { zoomGoal = Math.min(ZMAX, Math.max(zMin(), pinchZoom * pinch0 / spread())); userAt = performance.now(); wake(); return; }
-    if (!dragging) return;
+    if (!dragging) { if (e.pointerType === "mouse") hover(e); return; }
+    if (view?.world) {
+      const far = place === "room" ? 1 : 9; uAz = Math.min(far, Math.max(-far, uAz - (e.clientX - lastX) * 0.007)); uPol = Math.min(1.42 - view.pol, Math.max(0.5 - view.pol, uPol - (e.clientY - lastY) * 0.004));
+      lastX = e.clientX; lastY = e.clientY; wake(); return;
+    }
     az -= (e.clientX - lastX) * 0.007;
     pol = Math.min(1.36, Math.max(0.6, pol - (e.clientY - lastY) * 0.004));
     lastX = e.clientX; lastY = e.clientY; userAt = performance.now(); wake();
   });
   const up = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch0 = 0; dragging = false; host.classList.remove("grab"); };
-  el.addEventListener("pointerup", up);
+  el.addEventListener("pointerup", (e) => {
+    const tap = dragging && touches.size === 1 && Math.hypot(e.clientX - downX, e.clientY - downY) < 8 && performance.now() - downAt < 600;
+    up(e);
+    const id = tap && pick(e.clientX, e.clientY);
+    if (id) document.dispatchEvent(new CustomEvent("wgc:pick", { detail: id }));
+  });
+  el.addEventListener("pointerleave", () => tip(null));
+
+  /* ---------- what is under the pointer ----------
+     Answers with an id world.js knows: "infra", "structure:2", "room:6", "shop:1". Outside, simple boxes stand in for each
+     place. In the shop and the dig the nearest named spot wins. In the room each surface knows its trade, and a wall knows
+     what is behind it: picking the same wall again goes one layer deeper. */
+  let downX = 0, downY = 0, downAt = 0, hoverAt = 0;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hitP = new THREE.Vector3(), zoneBox = new THREE.Box3();
+  const hitBox = (b, ox = 0) => { zoneBox.min.set(b[0] + ox, b[2], b[4]); zoneBox.max.set(b[1] + ox, b[3], b[5]); return ray.ray.intersectBox(zoneBox, hitP) ? hitP.distanceTo(ray.ray.origin) : Infinity; };
+  const LAYERS = [7, 5, 4, 0], WET = [6, 5, 4, 0];
+  // x0, x1, y0, y1, z0, z1, trade (or its layers from the outside in), first and last stage of the room it is there for
+  const ROOM = [
+    [-16, 16, 11.2, 13.8, -11, -8.4, [3], 3], [-13.2, -10.8, 9, 11.2, -11, -9.6, [3], 3], [0.8, 3.2, 9, 11.2, -11, -9.6, [3], 3], [12.2, 14.6, 9, 11.2, -11, -9.6, [3], 3],
+    [-1.8, 3.6, 6, 9, -11, -8.9, [9], 9], [11.3, 15.5, 6, 9, -11, -8.9, [9], 9], [-1.5, 13.8, 0, 3.6, -11, -8, [9], 9], [-1.5, 1.6, 0, 6.6, -4.7, -1.8, [9], 9], [4.2, 11.8, 0, 3.4, 0.2, 7, [9], 9], [12.8, 16, 0, 5, 6, 9.2, [9], 9], [-15, -7, 1.9, 4.4, -11, -8.1, [9], 9],
+    [-5.8, -3.4, 0, 3.6, -11, -7.7, [1], 9], [-14.4, -7.6, 7.6, 8.4, -11, -10, [2], 9], [-1.7, -1.2, 8.3, 9, -3.5, 0.3, [2], 9],
+    [-16.6, -15.2, 3.7, 7.5, 6, 8, [2], 2, 4], [-15.5, 12.2, 0.7, 4.1, -11.4, -10.3, [1], 1, 3],
+    [-15.6, -2.5, -0.4, 0.25, -10.6, 11, [6], 6], [-1.6, 16, -0.4, 0.25, -10.6, 11, [8], 8],
+    [-16.4, -15.5, 0, 7.6, -11, 1, WET, 0], [-16.4, -15.5, 7.6, 11.1, -11, 1, LAYERS, 0], [-16.4, -15.5, 0, 11.1, 1, 11, LAYERS, 0], [-16, -2, 0, 7.6, -11.4, -10.5, WET, 0], [-16, -2, 7.6, 11.1, -11.4, -10.5, LAYERS, 0], [-2, 16, 0, 11.1, -11.4, -10.5, LAYERS, 0], [-2.5, -1.5, 0, 11.1, -11, 1.4, LAYERS, 0],
+  ];
+  const spotAt = (px, py, r) => { // the nearest named spot of this scene on the screen
+    let best = null, bd = r;
+    for (const q of view?.spots || []) { hitP.fromArray(q.p).project(camera); const d = Math.hypot((hitP.x + 1) / 2 * host.clientWidth - px, (1 - hitP.y) / 2 * host.clientHeight - py); if (d < bd) { bd = d; best = q.id; } }
+    return best;
+  };
+  const pick = (cx, cy) => {
+    const r = el.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
+    ndc.set(px / r.width * 2 - 1, 1 - py / r.height * 2); ray.setFromCamera(ndc, camera);
+    if (place === "room") {
+      const cur = view.trade ?? 9; let best = null, bd = Infinity;
+      for (const z of ROOM) { if (cur < z[7] || cur > (z[8] ?? 9)) continue; const d = hitBox(z, SX) - (z[6].length > 1 ? 0 : 0.05); if (d < bd) { bd = d; best = z[6]; } }
+      if (!best) return null;
+      let k = best.findIndex((n) => n <= cur); if (k < 0) return null;
+      if (best[k] === view.trade && best.length > 1) { if (best[k + 1] === undefined) return "room"; k++; } // past the framing: the finished room again
+      return "room:" + best[k];
+    }
+    const near = view?.world && spotAt(px, py, Math.min(150, r.width * 0.16)); if (near) return near;
+    const up = [0, 4, 20, 30, 31, 32, 32][stage] || 0, all = [["shop", hitBox([SHOP.x - 37, SHOP.x + 37, 0, 24, SHOP.z - 24, SHOP.z + 24])], ["infra", hitBox([-182, -99, -1, 10, -36, 48])]];
+    if (up) { const d = hitBox([-46, 46, 0, up, -29, 40]); if (d < Infinity) all.push([stage === 1 ? "structure:0" : stage === 2 ? "structure:1" : stage >= 3 && hitP.y > up - 0.1 && hitP.z < 27 ? "structure:2" : "room", d]); }
+    { const d = hitBox([-75, 75, -1, 0.1, -50, 112]); if (d < Infinity) all.push(["infra", d + 1]); } // the ground around the job
+    all.sort((a, b) => a[1] - b[1]);
+    return all[0][1] < Infinity ? all[0][0] : null;
+  };
+  // a mouse gets a pointer and the name of what it is over
+  const tipEl = Object.assign(document.createElement("div"), { className: "tip3d", ariaHidden: "true" }); host.after(tipEl);
+  const tip = (txt, e) => {
+    tipEl.classList.toggle("on", !!txt); host.classList.toggle("can-go", !!txt);
+    if (txt) { tipEl.textContent = txt; const r = el.getBoundingClientRect(); tipEl.style.transform = `translate(${Math.min(r.width - 190, e.clientX - r.left + 16)}px,${e.clientY - heroEl.getBoundingClientRect().top + 18}px)`; }
+  };
+  const hover = (e) => { const n = performance.now(); if (n - hoverAt < 40) return; hoverAt = n; const id = pick(e.clientX, e.clientY); tip(id && window.wgcName ? window.wgcName(id) : null, e); };
+  // name pins over the places: they follow the camera, and wait at the edge when their place is off to the side
+  const pinTick = () => {
+    const pins = window.wgcPins; if (!pins?.length) return;
+    const w = host.clientWidth, h = host.clientHeight, phone = w <= 640, down = document.documentElement.classList.contains("fx") ? scrollY : 0;
+    const x0 = phone ? 8 : w > 900 ? w * 0.47 : 16, y0 = phone ? 74 : 92, y1 = phone ? Math.max(innerHeight * 0.6, 360) - 96 : h - 250, used = [];
+    for (const q of pins) {
+      hitP.fromArray(q.p).project(camera); q.w ||= q.el.offsetWidth;
+      const rx = (hitP.x + 1) / 2 * w, ry = (1 - hitP.y) / 2 * h, X = Math.min(w - q.w / 2 - 12, Math.max(x0 + q.w / 2, rx)); let Y = Math.min(y1, Math.max(y0, ry));
+      for (const u of used) if (Math.abs(u[0] - X) < (u[2] + q.w) / 2 + 6 && Math.abs(u[1] - Y) < 40) Y = u[1] + (Y >= u[1] || u[1] - 40 < y0 ? 40 : -40);
+      used.push([X, Y, q.w]);
+      const side = rx < X - 4 ? "l" : rx > X + 4 ? "r" : ""; if (q.side !== side) { q.side = side; q.el.dataset.side = side; }
+      q.el.style.transform = `translate(${X.toFixed(1)}px,${(Y + down).toFixed(1)}px) translate(-50%,-100%)`;
+    }
+  };
   el.addEventListener("pointercancel", up);
 
   // High quality draws through a post-process chain: scene (4x MSAA) -> ground-truth ambient occlusion -> tone map
@@ -2364,32 +2606,40 @@ function start(host) {
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
      { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
-     place: show an extra scene, "dig", "shop" or "room" (for the last two, t is measured from their centre); grow: how far it has risen, 0-1;
+     place: "dig", "shop" (opens it up) or "room" (t is measured from its centre); grow: how much of it is built, 0-1;
+     world: the visitor went there, so they can turn and zoom; spots: named points in it; trade: the one on show in the room;
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
      window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
   let drift = 0, polBack = null, liveFor = 0;
-  const offsetOf = (n) => (n === "shop" || n === "room" ? SX : 0); // these two stand east of the building
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const offsetOf = (n) => (n === "room" ? SX : 0); // the room is measured from its own centre
   const setView = (v) => {
     const was = covered; covered = !!(v && v.off);
     if (covered) return;
+    const snap = !!window.wgcSnap; window.wgcSnap = false; // arrive at once (behind a fade, or for visitors who asked for less motion)
     if (v && !view) { polBack = polBack ?? pol; if (exploring) setExplore(false); drift = 0; }
     if (!v && view && cutaway) setInside(false);
     if (v && !!v.cut !== cutaway) { cutaway = !!v.cut; for (const q of parts) if (q.cut) q.doneKey = ""; }
-    if (v && v.key !== view?.key) drift = 0;
+    if (v?.key !== view?.key) { drift = 0; if (v?.world || view?.world) { uAz = uPol = 0; zoomGoal = 1; } }
     if (v && v.finished !== undefined && !doneSent) { // this step is already built when the section arrives
       stageAt = nowS() - 1e4; for (const n of [2, 3, 4, 5]) { placed[n] = n <= stage; placedAt[n] = nowS() - 1e4; }
     }
     const next = v?.place || "";
     if (next !== place) {
-      const jump = offsetOf(next) - offsetOf(place), near = next === "room";
+      const near = next === "room";
       if (near !== (place === "room")) { // a room needs a tighter, finer shadow than a building
         const k = near ? 34 : 120; Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = near ? 0.12 : 0.45;
       }
-      place = next; pit.visible = place === "dig"; grid.visible = !pit.visible; ground.geometry = pit.visible ? openGround : flatGround;
-      target.x += jump; // jump with it, so one building takes the other's place in the middle of the screen
+      place = next; growNow = snap && REDUCED ? 1 : 0.1;
     }
-    view = v;
-    if (was || v) wake();
+    view = v; tip(null);
+    if (snap) {
+      const [m, ty] = FRAME[Math.min(stage, 6)];
+      if (v) { az = v.az; pol = v.pol; rMul = v.r; target.set(v.t[0] + offsetOf(v.place), v.t[1], v.t[2]); }
+      else { az = HOME; pol = polBack ?? pol; polBack = null; rMul = m; target.set(0, ty, 14); }
+      zoom = 1; spin = 0;
+    }
+    if (was || v || snap) wake();
   };
   document.addEventListener("wgc:view", (e) => setView(e.detail));
   setView(window.wgcView ?? null);
@@ -2404,9 +2654,12 @@ function start(host) {
     craneTick(dt, t);
     crewTick(t);
     moversTick(dt);
-    if (place === "shop") shopTick(t, dt); else if (place === "dig") digTick(t, view?.grow ?? 1);
-    const sx = offsetOf(place) ? SX : place === "dig" ? Math.round(Math.max(DX, Math.min(0, target.x)) / 10) * 10 : 0; // the sun's shadow window follows what is on show
-    if (sx !== sun.target.position.x) { sun.position.x += sx - sun.target.position.x; sun.target.position.x = sx; sun.target.updateMatrixWorld(); }
+    { const goal = view?.grow ?? 1; growNow += Math.max(-dt * 0.8, Math.min(dt * 0.4, goal - growNow)); }
+    if (place === "shop") shopTick(t, dt);
+    digTick(t); ranchTick(t);
+    // the sun's shadow window follows what is on show
+    const near10 = (v) => Math.round(v / 10) * 10, sx = place === "room" ? SX : Math.max(-140, Math.min(40, near10(target.x))), sz = place === "room" ? 0 : Math.max(-130, Math.min(0, near10(target.z)));
+    if (sx !== sun.target.position.x || sz !== sun.target.position.z) { sun.position.x += sx - sun.target.position.x; sun.position.z += sz - sun.target.position.z; sun.target.position.set(sx, 0, sz); sun.target.updateMatrixWorld(); }
     if (drum) drum.rotation.y += dt * 1.6;
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
     const lit = stage >= 6 ? 1 : 0;
@@ -2414,7 +2667,7 @@ function start(host) {
     mat.lamp.emissiveIntensity = damp(mat.lamp.emissiveIntensity, stage >= 5 ? 1.4 + mood * 2 : 0, 2.5, dt);
     // after dark, before the building has its own lights, the same lamp works as the crew's floodlight inside the frame
     const flood = mood > 0.3 && (stage < 5 || place === "shop" || place === "room");
-    glowLight.position.set(offsetOf(place), place === "room" ? 13 : flood ? 24 : 13, flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
+    glowLight.position.set(place === "shop" ? SHOP.x : offsetOf(place), place === "room" ? 13 : flood ? 24 : 13, place === "shop" ? SHOP.z : flood ? 4 : Z + 5); glowLight.distance = flood ? 130 : 60;
     glowLight.intensity = damp(glowLight.intensity, flood ? (place === "room" ? 420 : place === "shop" ? 1100 : 2600) * mood : lit * (140 + mood * 300), flood ? 7 : 2.5, dt);
 
     const [m, ty] = FRAME[Math.min(stage, 6)], pace = !view ? 0.7 : view.live ? Math.min(9, 2.4 + (liveFor += dt) * 5) : 2.6;
@@ -2424,7 +2677,7 @@ function start(host) {
     target.x = damp(target.x, tGoal.x, pace, dt); target.y = damp(target.y, tGoal.y, pace, dt); target.z = damp(target.z, tGoal.z, pace, dt);
     if (view) { // the page is telling a story: fly to its viewpoint, by the short way round
       drift += dt * (view.drift || 0);
-      az += angD(az, view.az + drift) * (1 - Math.exp(-pace * dt)); pol = damp(pol, view.pol, pace, dt); spin = 0;
+      const k = view.world && dragging ? 14 : pace; az += angD(az, view.az + drift + uAz) * (1 - Math.exp(-k * dt)); pol = damp(pol, view.pol + uPol, k, dt); spin = 0;
     } else {
       if (polBack !== null) { pol = damp(pol, polBack, 2, dt); if (dragging || Math.abs(pol - polBack) < 0.004) polBack = null; }
       spin = damp(spin, !dragging && now - userAt > 2500 ? 0.045 : 0, 1.2, dt);
@@ -2435,10 +2688,12 @@ function start(host) {
     if (mood !== moodGoal) setMood(Math.abs(mood - moodGoal) < 0.002 ? moodGoal : damp(mood, moodGoal, 7, dt));
     const gx = view?.mid ? 0 : shift * (1 - (window.wgcLeave || 0)), gy = view?.mid ? Math.max(lift, 0.1) : lift;
     if (Math.abs(gx - offX) + Math.abs(gy - offY) > 2e-4) { offX = damp(offX, gx, view ? 4 : 9, dt); offY = damp(offY, gy, 4, dt); frameUp(); }
-    zoom = damp(zoom, view ? 1 : zoomGoal, view ? 2.6 : 6, dt);
+    zoom = damp(zoom, view && !view.world ? 1 : zoomGoal, view && !view.world ? 2.6 : 6, dt);
     const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
     camera.lookAt(target);
+    camera.updateMatrixWorld();
+    pinTick();
     draw();
 
     if (visible && !covered && !document.hidden && !lost) requestAnimationFrame(frame);
