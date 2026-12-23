@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap"></noscript>
 <!--/seo:head-->
-<link rel="stylesheet" href="/styles.css?v=a0bb07ac">
+<link rel="stylesheet" href="/styles.css?v=deb0a1ca">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
 <div class="hero-run" id="build">
 <section class="hero">
   <picture class="poster"><source type="image/avif" media="(max-width:640px)" srcset="/assets/img/hero-tall.avif"><source type="image/webp" media="(max-width:640px)" srcset="/assets/img/hero-tall.webp"><source type="image/avif" srcset="/assets/img/hero-wide.avif"><img src="/assets/img/hero-wide.webp" alt="" fetchpriority="high" decoding="async"></picture>
-  <div id="site3d" class="site3d" data-src="/site3d.min.js?v=82518dfd" role="img" aria-label="A two-story commercial building going up in seven steps on a West Texas ranch, with a sewer dig beside it and a fabrication shop behind it"></div>
+  <div id="site3d" class="site3d" data-src="/site3d.min.js?v=95e02e49" role="img" aria-label="A two-story commercial building with offices inside, going up in seven steps on a West Texas ranch, with a sewer dig beside it and a fabrication shop behind it"></div>
   <div class="hero-shade" aria-hidden="true"></div>
   <div class="hero-inner">
     <p class="eyebrow"><span class="dot"></span> Commercial &amp; industrial general contractor · El Paso, Texas · West Texas &amp; Southern New Mexico</p>
@@ -97,6 +97,10 @@
 </section>
 </div>
 
+<!-- ============ THE INFORMATION ============
+     With the 3D on, none of this sits below it: each section opens in a panel from its office inside the building (world.js).
+     Without the 3D (or with reduced motion) it is a normal page. -->
+<div class="info" id="info">
 <!-- ============ DIVISIONS ============ -->
 <section class="section dark" id="divisions">
   <div class="wrap">
@@ -522,14 +526,15 @@
   <div class="wrap legal">© 2026 Western General Contracting. All rights reserved.</div>
 </footer>
 <!--/seo:footer-->
+</div>
 
 <div class="lightbox" id="lightbox" hidden><button aria-label="Close">×</button><img alt=""></div>
 <div class="sticky-cta"><a href="tel:9154945074" class="btn btn-ghost">Call</a><a href="#start" class="btn btn-primary">Request a proposal</a></div>
 
 <script src="/config.js?v=823828ef" defer></script>
 <script src="/track.js?v=c45ba157" defer></script>
-<script src="/scenes.js?v=14c798ff" defer></script>
-<script src="/app.js?v=8546cd87" defer></script>
-<script src="/world.js?v=540dd136" defer></script>
+<script src="/scenes.js?v=967629e4" defer></script>
+<script src="/app.js?v=3cfca2d1" defer></script>
+<script src="/world.js?v=e94b92a3" defer></script>
 </body>
 </html>

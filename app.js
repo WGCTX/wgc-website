@@ -231,7 +231,7 @@
   $$(".svc, .trade-go [data-type]").forEach((b) => b.addEventListener("click", () => {
     const r = $(`input[name=jobType][value=${b.dataset.type}]`, form);
     r.checked = true; renderScope(); syncProperty();
-    $("#start").scrollIntoView({ behavior: "smooth" });
+    if (!window.wgcOpen?.("start")) $("#start").scrollIntoView({ behavior: "smooth" });
     setTimeout(() => go(1), 500);
   }));
 

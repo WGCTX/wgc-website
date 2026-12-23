@@ -2009,6 +2009,105 @@ function start(host) {
     }
   }
 
+  /* ---------- the offices inside the building ----------
+     view.place "office", drawn on the same spot as the trade room (only one of them shows at a time). Eight small rooms,
+     four on each side of a corridor, numbered like the list in world.js. The front walls are cut low so you can look in. */
+  const OFFICE = [...Array(8)].map((_, i) => [-18 + 12 * (i % 4), i < 4 ? -9 : 9]); // room centres, 12 ft square
+  {
+    const x = (v) => SX + v, LB = 9, LF = 4.6; // wall heights: back row, front row
+    const put = (from, gap, dur = 0.45) => part(0, { at: 0, from, gap, dur, place: "office" });
+    const wallM = M(0xe9e4da, { roughness: 0.9 }), cap = M(0x2b3036, { roughness: 0.6 }), oak = M(0x9a6a3e, { roughness: 0.5 }), oakL = M(0xc49a69, { roughness: 0.55 }), black = M(0x23272b, { metalness: 0.5, roughness: 0.45 });
+    const clear = new THREE.MeshStandardMaterial({ color: 0xbfd6e2, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }); NO_SHADOW.add(clear);
+    const fab = [M(0x2f3a46, { roughness: 0.95 }), M(0x9a5a32, { roughness: 0.95 }), M(0x59636d, { roughness: 0.95 })], paper = M(0xf6f4ee, { roughness: 0.9 }), blue = M(0x2f5d86, { roughness: 0.8 }), steelC = M(0x7c8791, { metalness: 0.5, roughness: 0.4 });
+    const screen = M(0x10141a, { roughness: 0.25, emissive: 0x3d6a94, emissiveIntensity: 0.55 }), leaf = new THREE.IcosahedronGeometry(0.5, 1), pot = M(0x3a3d41, { roughness: 0.6 });
+    const carpet = [0x3f4a55, 0x4a4540, 0x55504a, 0x39424c, 0x6a5a48, 0x46505a, 0x4d4a45].map((c) => M(c, { roughness: 1 }));
+    { // floor, corridor, a carpet in every room; the last room is still bare concrete
+      const p = put("rise", 0);
+      p.b(mat.concrete).box(50, 0.8, 32, SX, -0.35, 0); p.b(oakL).box(48, 0.06, 6, SX, 0.08, 0);
+      OFFICE.forEach(([a, b], i) => { if (i < 7) p.b(carpet[i]).box(11.7, 0.06, 11.7, x(a), 0.08, b); });
+      p.done();
+    }
+    { // walls: solid at the back and between rooms, glass onto the corridor with a doorway in each
+      const p = put("grow", 0.02), w = (l, h, d, a, b) => { p.b(wallM).box(l, h, d, x(a), h / 2, b); p.b(cap).box(l + 0.06, 0.14, d + 0.06, x(a), h + 0.05, b); };
+      w(48.4, LB, 0.4, 0, -15); w(0.4, LB, 12, -24, -9); w(0.4, LF, 12, -24, 9);
+      for (const a of [-12, 0, 12, 24]) w(0.4, LB - 1.6, 12, a, -9);
+      for (const a of [-12, 0]) w(0.4, LF, 12, a, 9);
+      w(48.4, 0.5, 0.4, 0, 15);
+      OFFICE.forEach(([a], i) => {
+        if (i === 7) return;
+        const back = i < 4, z = back ? -3 : 3, h = back ? 7 : LF;
+        p.b(clear).box(7.8, h - 0.3, 0.08, x(a + 1.9), h / 2, z); p.b(black).box(7.9, 0.16, 0.24, x(a + 1.9), h, z).box(7.9, 0.2, 0.24, x(a + 1.9), 0.2, z);
+        for (const v of [-2, 1.9, 5.8]) p.b(black).box(0.16, h, 0.24, x(a + v), h / 2, z);
+        p.b(oak).box(0.18, Math.min(6.8, h), 3.4, x(a - 5.4), Math.min(6.8, h) / 2, z + (back ? -1.7 : 1.7)); // the door, standing open
+      });
+      p.done();
+    }
+    const p = put("pop", 0.012);
+    const turned = (a, b, r, u, v) => [x(a + u * Math.cos(r) + v * Math.sin(r)), b - u * Math.sin(r) + v * Math.cos(r)];
+    const chair = (a, b, r, f = 0) => p.unit(() => { const [bx, bz] = turned(a, b, r, 0, -0.8); p.b(fab[f]).box(1.7, 0.35, 1.7, x(a), 1.65, b, r).box(1.7, 1.7, 0.25, bx, 2.6, bz, r); p.c(black).box(0.22, 1.5, 0.22, x(a), 0.85, b).box(1.8, 0.12, 1.8, x(a), 0.18, b); });
+    const desk = (a, b, r, w = 5.4) => p.unit(() => { // r: the way the person at it looks; the chair is behind
+      const at = (u, v) => turned(a, b, r, u, v), top = at(0, 0), scr = at(0.6, 0.6), key = at(0.6, -0.5), pap = at(-1.6, -0.1);
+      p.b(oak).box(w, 0.18, 2.7, top[0], 2.6, top[1], r); for (const s of [-1, 1]) { const l = at(s * (w / 2 - 0.2), 0); p.b(black).box(0.16, 2.5, 2.4, l[0], 1.35, l[1], r); }
+      p.b(screen).box(2.2, 1.3, 0.1, scr[0], 3.75, scr[1], r); p.b(black).box(0.3, 0.6, 0.3, scr[0], 2.95, scr[1], r).box(1.5, 0.06, 0.5, key[0], 2.73, key[1], r); p.b(paper).box(0.9, 0.05, 1.2, pap[0], 2.72, pap[1], r + 0.2);
+    });
+    const plant = (a, b, s = 1) => p.unit(() => { p.c(pot).box(1.3 * s, 1.5 * s, 1.3 * s, x(a), 0.85 * s, b); p.b(mat.plant, leaf).box(2.1 * s, 2.9 * s, 2.1 * s, x(a), 2.7 * s, b); });
+    const board = (t, w, h, a, y, b, r = 0) => { const o = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), x(a), y, b); o.rotation.y = r; p.add(o); return o; };
+    const staff = (a, b, r, act, top, o = {}) => worker(p, [x(a), 0.1, b], r, act, { ...o, look: { noVest: true, top, skin: (Math.abs(a) | 0) % 4, pants: (Math.abs(b) | 0) % 3 } });
+    const tops = [M(0x5f83aa, { roughness: 0.9 }), M(0xe4e6e8, { roughness: 0.9 }), M(0x8d5b3c, { roughness: 0.9 }), M(0x3b444e, { roughness: 0.9 })];
+    { // 0 proposal office: a desk facing the visitor's two chairs, drawings on the wall, plan rolls
+      const [a, b] = OFFICE[0]; desk(a, b - 1, 0, 6); chair(a, b - 3.1, 0); staff(a, b - 3.1, 0, "sit", tops[0]); chair(a - 1.6, b + 2.6, Math.PI, 1); chair(a + 1.6, b + 2.6, Math.PI, 1);
+      board(tex(512, 320, (g, W, H) => { g.fillStyle = "#1f4e79"; g.fillRect(0, 0, W, H); g.strokeStyle = "#dfeaf3"; g.lineWidth = 3; g.strokeRect(40, 40, 432, 240); g.beginPath(); for (const [q, r, s, t] of [[180, 40, 180, 180], [180, 130, 330, 130], [330, 40, 330, 280], [40, 200, 130, 200], [380, 170, 472, 170]]) { g.moveTo(q, r); g.lineTo(s, t); } g.stroke(); g.lineWidth = 1; for (let i = 0; i < 9; i++) { g.strokeRect(60 + i * 46, 292, 30, 10); } }), 6.4, 4, a, 5.9, b - 5.74);
+      p.b(oak).box(3, 3, 1.4, x(a + 4.2), 1.6, b - 4.9); for (let i = 0; i < 5; i++) p.c(i % 2 ? paper : blue).rod([x(a + 3.2 + i * 0.5), 3.2, b - 4.9], [x(a + 3.2 + i * 0.5), 3.2, b - 3.6], 0.18); plant(a - 4.8, b - 4.7);
+    }
+    { // 1 planning office: the schedule on the wall, plans spread on a table with people around it
+      const [a, b] = OFFICE[1];
+      board(tex(768, 384, (g, W, H) => { g.fillStyle = "#f7f6f1"; g.fillRect(0, 0, W, H); g.fillStyle = "#2b3036"; g.fillRect(0, 0, W, 34); g.strokeStyle = "#d5d3cb"; for (let i = 1; i < 13; i++) { g.beginPath(); g.moveTo(i * 59, 34); g.lineTo(i * 59, H); g.stroke(); } [[20, 150, 0], [90, 190, 1], [230, 170, 0], [330, 140, 1], [380, 210, 2], [520, 130, 0], [600, 140, 2]].forEach(([l, n, c], i) => { g.fillStyle = ["#3f7aa8", "#f47b20", "#6b7680"][c]; g.fillRect(l, 56 + i * 45, n, 24); }); }), 9, 4.5, a, 5.7, b - 5.74);
+      p.b(oakL).box(7, 0.2, 4, x(a), 3, b); for (const s of [-1, 1]) p.b(black).box(0.2, 2.8, 3.2, x(a + s * 3), 1.5, b); p.b(paper).box(4, 0.04, 2.6, x(a - 0.6), 3.13, b, 0.08); p.b(blue).box(2.6, 0.05, 1.8, x(a + 1.6), 3.15, b + 0.5, -0.2);
+      p.c(paper).rod([x(a - 3), 3.25, b - 1.4], [x(a + 0.4), 3.25, b - 1.6], 0.14); staff(a - 1.4, b - 3, 0.2, "point", tops[1]); staff(a + 2, b - 3, -0.3, "look", tops[2]); staff(a + 0.4, b + 3.3, Math.PI, "look", tops[3]); plant(a + 4.8, b - 4.7);
+    }
+    { // 2 services: samples on shelves and a model of a building on a stand
+      const [a, b] = OFFICE[2], sw = [0xb0673c, 0xd9cdb8, 0x6b7680, 0x2f5a63, 0xc99f63, 0x8c8f91, 0xe6e2da, 0x7a5433].map((c) => M(c, { roughness: 0.6 }));
+      for (let k = 0; k < 4; k++) { p.b(oak).box(9, 0.16, 1.2, x(a), 1.4 + k * 1.7, b - 5.1); if (k < 3) for (let i = 0; i < 7; i++) p.b(sw[(i * 3 + k * 2) % 8]).box(0.95, 1.05, 0.5, x(a - 3.7 + i * 1.23), 2.02 + k * 1.7, b - 5); }
+      p.b(mat.white).box(5, 2.8, 3.6, x(a), 1.5, b + 0.6); p.b(mat.plant2).box(4.6, 0.1, 3.2, x(a), 2.95, b + 0.6); p.b(mat.stone).box(2.4, 0.6, 1.5, x(a), 3.3, b + 0.5); p.b(mat.white).box(2.4, 0.7, 1.5, x(a), 3.95, b + 0.5).box(2.6, 0.12, 1.7, x(a), 4.35, b + 0.5);
+      staff(a - 3.6, b + 1.4, 1.5, "look", tops[3]); staff(a + 3.8, b + 0.4, -1.5, "point", tops[0]);
+    }
+    { // 3 project room: our own job photos on the wall, a bench to look at them from
+      const [a, b] = OFFICE[3];
+      [["job-site", -3.4, 5.4, 3.6], ["job-crew", 1.3, 3, 3.6], ["job-tunnel", 4.1, 2.2, 3.6]].forEach(([n, u, w, h]) => {
+        p.b(black).box(w + 0.3, h + 0.3, 0.12, x(a + u * 0.95), 5.7, b - 5.75);
+        const t = texLoader.load(`/assets/img/${n}-640.webp`, (q) => { const k = (q.image.width / q.image.height) / (w / h); if (k > 1) { q.repeat.x = 1 / k; q.offset.x = (1 - 1 / k) / 2; } else { q.repeat.y = k; q.offset.y = (1 - k) / 2; } wake(); }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+        board(t, w, h, a + u * 0.95, 5.7, b - 5.66);
+      });
+      p.b(fab[1]).box(6, 0.6, 1.8, x(a), 1.5, b + 1.4); for (const s of [-1, 1]) p.b(black).box(0.3, 1.2, 1.5, x(a + s * 2.5), 0.7, b + 1.4);
+      staff(a - 2.6, b - 1.6, Math.PI, "look", tops[2]); staff(a + 1.2, b - 1.4, Math.PI + 0.3, "point", tops[1]); plant(a + 4.6, b + 3.8);
+    }
+    { // 4 reception: the front desk under the company name, somewhere to wait
+      const [a, b] = OFFICE[4]; p.b(oak).box(6.4, 3.4, 1.4, x(a - 1), 1.8, b - 1); p.b(mat.white).box(6.8, 0.2, 1.9, x(a - 1), 3.6, b - 1); p.b(mat.orange).box(6.4, 0.2, 0.06, x(a - 1), 2.7, b - 0.27);
+      p.b(screen).box(1.8, 1.1, 0.1, x(a), 4.3, b - 1.4); chair(a - 1.4, b - 3, 0); staff(a - 1.4, b - 3, 0, "sit", tops[1]);
+      p.unit(() => p.b(fab[0]).box(2.4, 1.3, 6, x(a + 4.4), 0.85, b + 2.4).box(0.6, 1.5, 6, x(a + 5.3), 2, b + 2.4)); p.c(oakL).rod([x(a + 1.6), 1.3, b + 2.6], [x(a + 1.6), 1.45, b + 2.6], 1.1).rod([x(a + 1.6), 0.1, b + 2.6], [x(a + 1.6), 1.3, b + 2.6], 0.12); plant(a - 4.7, b + 4.4);
+      staff(a - 1.6, b + 1.8, Math.PI, "look", tops[2]);
+    }
+    { // 5 meeting room: one table, six chairs, a screen on a stand
+      const [a, b] = OFFICE[5]; p.b(oak).box(7, 0.22, 3.2, x(a), 2.7, b + 0.6); for (const s of [-1, 1]) p.b(black).box(0.3, 2.5, 2.2, x(a + s * 2.6), 1.4, b + 0.6);
+      for (const u of [-2.2, 0, 2.2]) { chair(a + u, b - 1.9, 0, 2); chair(a + u, b + 3.1, Math.PI, 2); } p.b(paper).box(0.9, 0.05, 1.2, x(a - 2), 2.84, b + 0.2).box(0.9, 0.05, 1.2, x(a + 0.6), 2.84, b + 1.1);
+      p.b(black).box(0.16, 2.9, 4.6, x(a + 5.3), 3.9, b + 0.4); const t = logoTex(256, "#f1f2f3", true), w = 3.6; board(t, w, w * t.image.height / t.image.width, a + 5.18, 3.9, b + 0.4, -Math.PI / 2);
+      staff(a - 2.2, b - 1.9, 0, "sit", tops[0]); staff(a + 2.2, b - 1.9, 0, "sit", tops[3]); staff(a, b + 3.1, Math.PI, "sit", tops[1]);
+    }
+    { // 6 careers: an interview desk, lockers with hard hats on top
+      const [a, b] = OFFICE[6]; desk(a - 0.6, b + 0.2, Math.PI / 2, 5); chair(a - 2.8, b + 0.2, Math.PI / 2); staff(a - 2.8, b + 0.2, Math.PI / 2, "sit", tops[3]); chair(a + 1.9, b + 0.2, -Math.PI / 2, 1); staff(a + 1.9, b + 0.2, -Math.PI / 2, "sit", tops[2]);
+      for (let i = 0; i < 4; i++) { p.b(steelC).box(1.2, 4.2, 1.4, x(a + 0.2 + i * 1.3), 2.2, b - 4.9); p.b(black).box(0.1, 0.5, 0.06, x(a + 0.6 + i * 1.3), 2.6, b - 4.17); const h = mesh(PG.hat, PM.hat[i], x(a + 0.2 + i * 1.3), 4.35, b - 4.9); h.scale.setScalar(1.1); p.add(h); }
+      plant(a - 4.7, b + 4.4);
+    }
+    { // 7 still being built out: studs, board and a crew. This one leads to the trades
+      const [a, b] = OFFICE[7], s = mat.joist; for (let v = -6; v <= 6.01; v += 4 / 3) { p.b(s).box(0.17, 7, 0.4, x(a + v), 3.5, b - 6); if (v > -5.9) p.b(s).box(0.4, 7, 0.17, x(a + 6), 3.5, b + v); p.b(s).box(0.4, LF, 0.17, x(a - 6), LF / 2, b + v); }
+      p.b(s).box(12, 0.16, 0.42, x(a), 7, b - 6).box(0.42, 0.16, 12, x(a + 6), 7, b).box(0.42, 0.16, 12, x(a - 6), LF, b);
+      for (let i = 0; i < 6; i++) p.b(M(0xb9bec2, { roughness: 0.95 })).box(6, 0.13, 3.4, x(a + 1.4), 0.4 + i * 0.14, b + 3.4); p.b(mat.yellow).box(0.2, 6, 0.3, x(a - 3.6), 3, b - 3, 0.2).box(0.2, 6, 0.3, x(a - 2), 3, b - 3, 0.2); for (let k = 1; k < 6; k++) p.b(mat.yellow).box(1.6, 0.12, 0.3, x(a - 2.8), k, b - 3);
+      worker(p, [x(a + 1.6), 0.1, b - 4], Math.PI, "overhead"); worker(p, [x(a - 3), 0.1, b + 2.6], -1.2, "hammer");
+    }
+    p.done();
+    { const c = put("rise", 0); worker(c, [x(-22), 0.1, 0.6], 0, "walk", { walk: [x(20), 0.6], speed: 2.2, look: { noVest: true, top: tops[0], skin: 1 } }); c.done(); }
+  }
+
   /* ---------- the ranch around the job: pasture, corral, horses, cattle, crops, barn, windmill, desert plants ----------
      Always there. Animals are instanced: three draws for each species however many there are. */
   let ranchTick = null;
@@ -2352,7 +2451,7 @@ function start(host) {
     if (touches.size === 2 && pinch0) { zoomGoal = Math.min(ZMAX, Math.max(zMin(), pinchZoom * pinch0 / spread())); userAt = performance.now(); wake(); return; }
     if (!dragging) { if (e.pointerType === "mouse") hover(e); return; }
     if (view?.world) {
-      const far = place === "room" ? 1 : 9; uAz = Math.min(far, Math.max(-far, uAz - (e.clientX - lastX) * 0.007)); uPol = Math.min(1.42 - view.pol, Math.max(0.5 - view.pol, uPol - (e.clientY - lastY) * 0.004));
+      const far = inside(place) ? 1 : 9; uAz = Math.min(far, Math.max(-far, uAz - (e.clientX - lastX) * 0.007)); uPol = Math.min(1.42 - view.pol, Math.max(0.5 - view.pol, uPol - (e.clientY - lastY) * 0.004));
       lastX = e.clientX; lastY = e.clientY; wake(); return;
     }
     az -= (e.clientX - lastX) * 0.007;
@@ -2401,9 +2500,13 @@ function start(host) {
       if (best[k] === view.trade && best.length > 1) { if (best[k + 1] === undefined) return "room"; k++; } // past the framing: the finished room again
       return "room:" + best[k];
     }
+    if (place === "office") { // whichever small room the pointer is over
+      let best = null, bd = Infinity; OFFICE.forEach(([a, b], i) => { const d = hitBox([a - 6, a + 6, 0, i < 4 ? 8.6 : 4.4, b - 6, b + 6], SX); if (d < bd) { bd = d; best = i; } });
+      return best === null ? null : "office:" + best;
+    }
     const near = view?.world && spotAt(px, py, Math.min(150, r.width * 0.16)); if (near) return near;
     const up = [0, 4, 20, 30, 31, 32, 32][stage] || 0, all = [["shop", hitBox([SHOP.x - 37, SHOP.x + 37, 0, 24, SHOP.z - 24, SHOP.z + 24])], ["infra", hitBox([-182, -99, -1, 10, -36, 48])]];
-    if (up) { const d = hitBox([-46, 46, 0, up, -29, 40]); if (d < Infinity) all.push([stage === 1 ? "structure:0" : stage === 2 ? "structure:1" : stage >= 3 && hitP.y > up - 0.1 && hitP.z < 27 ? "structure:2" : "room", d]); }
+    if (up) { const d = hitBox([-46, 46, 0, up, -29, 40]); if (d < Infinity) all.push([stage === 1 ? "structure:0" : stage === 2 ? "structure:1" : stage >= 3 && hitP.y > up - 0.1 && hitP.z < 27 ? "structure:2" : "office", d]); }
     { const d = hitBox([-75, 75, -1, 0.1, -50, 112]); if (d < Infinity) all.push(["infra", d + 1]); } // the ground around the job
     all.sort((a, b) => a[1] - b[1]);
     return all[0][1] < Infinity ? all[0][0] : null;
@@ -2609,13 +2712,15 @@ function start(host) {
   /* ---------- the page points the camera (scenes.js) ----------
      wgc:view → null: back to the visitor's own view; { off }: covered, stop drawing;
      { t, r, az, pol, drift, cut }: look at t from this direction; cut lifts the roof off;
-     place: "dig", "shop" (opens it up) or "room" (t is measured from its centre); grow: how much of it is built, 0-1;
+     place: "dig", "shop" (opens it up), "office" or "room" (t is measured from its centre); grow: how much of it is built, 0-1; "office": the rooms inside the building;
+     panel: the words are in the panel on the right, so keep the subject on the left;
      world: the visitor went there, so they can turn and zoom; spots: named points in it; trade: the one on show in the room;
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
      window.wgcZoom (0-1): how far the scroll has zoomed in; window.wgcLeave (0-1): how far the opening words have cleared the way. */
   let drift = 0, polBack = null, liveFor = 0;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const offsetOf = (n) => (n === "room" ? SX : 0); // the room is measured from its own centre
+  const inside = (n) => n === "room" || n === "office";
+  const offsetOf = (n) => (inside(n) ? SX : 0); // the rooms are measured from their own centre
   const setView = (v) => {
     const was = covered; covered = !!(v && v.off);
     if (covered) return;
@@ -2629,8 +2734,8 @@ function start(host) {
     }
     const next = v?.place || "";
     if (next !== place) {
-      const near = next === "room";
-      if (near !== (place === "room")) { // a room needs a tighter, finer shadow than a building
+      const near = inside(next);
+      if (near !== inside(place)) { // a room needs a tighter, finer shadow than a building
         const k = near ? 34 : 120; Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = near ? 0.12 : 0.45;
       }
       place = next; growNow = snap && REDUCED ? 1 : 0.1;
@@ -2661,7 +2766,7 @@ function start(host) {
     if (place === "shop") shopTick(t, dt);
     digTick(t); ranchTick(t);
     // the sun's shadow window follows what is on show
-    const near10 = (v) => Math.round(v / 10) * 10, sx = place === "room" ? SX : Math.max(-140, Math.min(40, near10(target.x))), sz = place === "room" ? 0 : Math.max(-130, Math.min(0, near10(target.z)));
+    const near10 = (v) => Math.round(v / 10) * 10, sx = inside(place) ? SX : Math.max(-140, Math.min(40, near10(target.x))), sz = inside(place) ? 0 : Math.max(-130, Math.min(0, near10(target.z)));
     if (sx !== sun.target.position.x || sz !== sun.target.position.z) { sun.position.x += sx - sun.target.position.x; sun.position.z += sz - sun.target.position.z; sun.target.position.set(sx, 0, sz); sun.target.updateMatrixWorld(); }
     if (drum) drum.rotation.y += dt * 1.6;
     if (boom && excavator.visible) boom.rotation.x = Math.sin(t * 0.8) * 0.18 - 0.05;
@@ -2689,7 +2794,7 @@ function start(host) {
     const base = camera.aspect < 0.8 ? 430 : camera.aspect < 1.25 ? 380 : 345;
     const moodGoal = view?.mood || 0;
     if (mood !== moodGoal) setMood(Math.abs(mood - moodGoal) < 0.002 ? moodGoal : damp(mood, moodGoal, 7, dt));
-    const gx = view?.mid ? 0 : shift * (1 - (window.wgcLeave || 0)), gy = view?.mid ? Math.max(lift, 0.1) : lift;
+    const gx = view?.mid ? 0 : view?.panel ? (host.clientWidth > 900 ? -0.23 : 0) : shift * (1 - (window.wgcLeave || 0)), gy = view?.mid ? Math.max(lift, 0.1) : lift;
     if (Math.abs(gx - offX) + Math.abs(gy - offY) > 2e-4) { offX = damp(offX, gx, view ? 4 : 9, dt); offY = damp(offY, gy, 4, dt); frameUp(); }
     zoom = damp(zoom, zoomNow(), 7, dt);
     const r = base * rMul * zoom;
