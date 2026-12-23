@@ -611,3 +611,4 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 }
 @media (prefers-reduced-motion:reduce){.fx .info{transition:none}}
 .fx.info-open .nav{background:rgba(20,22,24,.92)}
+.fx .info .chips.big+.chips{margin-top:20px}
