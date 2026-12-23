@@ -1,10 +1,10 @@
-/* Western General Contracting website — the 3D building stays behind the page, the camera flies to
-   what each section talks about, and the information fades in out of the depth. No libraries.
+/* Western General Contracting website — scrolling the opening screen zooms the 3D in and out,
+   and further down the information fades in out of the depth. No libraries.
    Runs before app.js. Everything here is an extra: without scripts, or when the visitor asks their
    device for less motion, the page is the plain layout with nothing hidden. */
 (() => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  // no 3D on this device: the chapters would have nothing behind them, so keep the plain layout
+  // no 3D on this device: there is nothing to zoom, so keep the plain layout
   try { const gl = document.createElement("canvas").getContext("webgl2"); if (!gl) return; gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch { return; }
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -18,18 +18,6 @@
   // things that move with the scroll: el is measured (it never moves itself), draw(rect, viewport height) moves what is inside
   const scenes = [];
   const scene = (el, draw) => el && scenes.push({ el, draw });
-
-  /* ---------- where the camera goes ----------
-     t: the point it looks at (feet; the street is +z, the building spans x ±42, z ±27, roof at 28)
-     r: distance (1 = the opening view), az: direction, pol: height (1.5 = eye level, 0.6 = from above) */
-  const VIEW = {
-    inside: { stage: 6, t: [6, 16, -2], r: 0.34, az: 0.5, pol: 0.84, cut: true },
-    columns: { stage: 6, t: [0, 15, 24], r: 0.42, az: -0.5, pol: 1.45, drift: 0.02 },
-    whole: { stage: 6, t: [0, 10, 14], r: 0.92, az: 0.9, pol: 1.12, drift: 0.05 },
-    street: { stage: 6, t: [0, 12, 40], r: 0.62, az: 0.25, pol: 1.42, drift: 0.02 },
-  };
-  const windows = []; // sections the 3D shows through: { el, view() }
-  const look = (sel, view) => { const el = $(sel); if (el) windows.push({ el, view: typeof view === "function" ? view : () => view }); };
 
   /* ---------- things that fade in once, out of the depth ---------- */
   const once = (box, items, gap = 90, tilt = {}) => {
@@ -63,10 +51,8 @@
   }
 
   once($(".why"), $$(".why-card"), 90, { x: -14 });
-  look("#why", VIEW.columns);
 
   once($(".industries"), $$(".ind"), 80, { x: -38 });
-  look("#industries", VIEW.whole);
 
   /* ---------- projects: the screen holds still and the work passes by in an arc ---------- */
   const proj = $("#projects"), gal = $(".gallery", proj || root), list = $(".projects", proj || root);
@@ -110,29 +96,27 @@
   }
   const mv = $(".about-mv"); if (mv) { own([mv]); once(mv, [...mv.children], 160, { y: -28 }); }
   const vals = $(".values"); if (vals) { own([vals]); once(vals, [...vals.children], 60, { x: -30 }); }
-  look("#about", { ...VIEW.inside, drift: 0.03 });
 
   const door = $("#wizard"); if (door) once(door.parentElement, [door], 0, { x: -16 });
-  look("#start", VIEW.street);
   const join = $(".join"); if (join) once(join, [...join.children], 0, { y: 34, mirror: true });
   const faq = $(".faq"); if (faq) once(faq, [...faq.children], 80);
-  look("#faq", { ...VIEW.whole, az: -0.7 });
 
-  /* ---------- tell the 3D what to show: the section with the most of the screen decides ---------- */
-  const hero = $(".hero");
-  // leaving the opening screen: the words drift off at their own speeds while the building moves to the middle
-  scene(hero, (r, vh) => {
-    const g = innerWidth > 640 ? clamp(-r.top / vh) : 0;
-    window.wgcLeave = soft(g); hero.style.setProperty("--g", g.toFixed(4));
+  /* ---------- the opening screen: it holds still while the scroll moves the camera in, then the page carries on ----------
+     Scrolling down zooms in, scrolling up zooms out. The 3D lives here only; the sections below are plain. */
+  const hero = $(".hero"), run3d = $(".hero-run");
+  const hint = $(".hint-text"); if (hint) hint.textContent = "Scroll to zoom, drag to turn, click a place";
+  let far = 1;
+  const measure = () => { far = Math.max(1, run3d.offsetHeight - hero.offsetHeight); };
+  new ResizeObserver(() => { measure(); ask(); }).observe(hero);
+  addEventListener("resize", measure); measure();
+  scene(run3d, (r) => {
+    const z = clamp(-r.top / far), g = innerWidth > 640 && !window.wgcWorld?.() ? clamp(z / 0.5) : 0; // the words clear the way in the first half
+    window.wgcZoom = z; window.wgcLeave = soft(g);
+    hero.style.setProperty("--g", g.toFixed(4)); hero.classList.toggle("words-gone", g > 0.66);
   });
   let sent = "", stage;
-  const point = (rects, vh) => {
-    const seen = (r) => Math.max(0, Math.min(vh, r.bottom) - Math.max(0, r.top));
-    let best = seen(rects[0]), w = null;
-    windows.forEach((x, i) => { const s = seen(rects[i + 1]); if (s > best) { best = s; w = x; } });
-    let v = w ? null : window.wgcWorld?.() ?? null; // the opening screen: wherever the visitor has gone in the 3D (world.js)
-    if (best < 2) v = { off: true, key: "off" }; // a solid section covers the screen
-    else if (w) { const s = w.view(); v = { ...s, key: w.el.id + s.stage + (s.live ? "" : s.az), finished: true }; }
+  const point = (r) => {
+    const v = r.bottom < 2 ? { off: true, key: "off" } : window.wgcWorld?.() ?? null; // scrolled past: stop drawing. Else wherever the visitor has gone (world.js)
     const key = v ? v.key : "hero";
     if (key === sent) return;
     sent = key; window.wgcView = v;
@@ -144,9 +128,9 @@
   let queued = false;
   const run = () => {
     queued = false;
-    const vh = root.clientHeight, m = scenes.map((s) => s.el.getBoundingClientRect()), w = [hero, ...windows.map((x) => x.el)].map((e) => e.getBoundingClientRect());
+    const vh = root.clientHeight, m = scenes.map((s) => s.el.getBoundingClientRect()), top = run3d.getBoundingClientRect();
     scenes.forEach((s, i) => { const r = m[i]; if (r.top < vh * 1.3 && r.bottom > -vh * 0.5) s.draw(r, vh); });
-    point(w, vh);
+    point(top);
   };
   window.wgcPoint = run;
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(run); } };

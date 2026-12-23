@@ -471,24 +471,20 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 @media (max-width:640px){.poster img{height:60svh;min-height:360px;z-index:0}}
 .site3d.no-webgl{background:none}
 
-/* ---------- scenes: the 3D building stays behind the page and the camera follows what you read
+/* ---------- scenes: the opening screen holds still while the scroll zooms the 3D
    (scenes.js adds .fx; without it the plain layout stays) ---------- */
 .fx .section{overflow:clip}
-.fx .site3d{position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-2}
-/* dark sections are windows onto the 3D; the shade keeps the words easy to read */
-.fx .section.dark{border:0;background:linear-gradient(90deg,rgba(20,22,24,.9),rgba(20,22,24,.62))}
-/* the opening words leave at different speeds */
+.fx .hero-run{position:relative}
+.fx .hero-run::after{content:"";display:block;height:115vh}
+.fx .hero{position:sticky;top:0}
+.fx .site3d{position:absolute;inset:0 0 auto;height:100%}
+/* the opening words clear the way as the camera moves in */
 @media (min-width:641px){
-  .fx .hero-inner>*{translate:0 calc(var(--g,0)*-60px);opacity:calc(1 - var(--g,0)*1.5)}
-  .fx .hero-inner>h1{translate:0 calc(var(--g,0)*-190px)}
-  .fx .hero-inner>.lead{translate:0 calc(var(--g,0)*-120px)}
-  .fx .hero .buildbar{translate:0 calc(var(--g,0)*70px);opacity:calc(1 - var(--g,0)*2.2)}
-  .fx .hero-shade{opacity:calc(1 - var(--g,0)*1.7)}
+  .fx .hero-inner{translate:0 calc(var(--g,0)*-80px);opacity:calc(1 - var(--g,0)*1.5)}
+  .fx .hero.words-gone .hero-inner{visibility:hidden}
+  .fx .hero-shade{opacity:calc(1 - var(--g,0))}
+  .fx .hero .buildbar::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-70px calc(50% - 50vw) 0;background:linear-gradient(0deg,rgba(20,22,24,.92),rgba(20,22,24,0));opacity:var(--g,0)}
 }
-.fx #why{background:rgba(20,22,24,.5)}
-.fx #industries{background:linear-gradient(180deg,rgba(20,22,24,0),rgba(20,22,24,.55) 220px)}
-.fx #about{background:linear-gradient(90deg,rgba(20,22,24,.92) 0%,rgba(20,22,24,.8) 48%,rgba(20,22,24,.4))}
-.fx #start,.fx #faq{background:rgba(20,22,24,.84)}
 .fx .section.light,.fx .footer{position:relative;box-shadow:0 0 90px rgba(0,0,0,.55)}
 .fx .dark .sub,.fx .dark .stats dd{color:#c9cdd1}
 
@@ -522,7 +518,7 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .fx .trades.live .trade-panel{transform:perspective(1200px) translateZ(-140px)}
 .fx .trades.live .trade-panel.on{transform:none;transition:opacity .5s var(--ease),transform .6s var(--ease)}
 
-/* panels that float over the 3D */
+/* panels */
 .fx .why{background:none;border:0;gap:14px;overflow:visible}
 .fx .why-card,.fx .ind,.fx .about-mv>div,.fx .values li{background:rgba(24,27,30,.86);border:1px solid rgba(255,255,255,.1)}
 .fx .about-mv>div{border-left:3px solid var(--orange)}
@@ -536,15 +532,15 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .fx .w.lit{color:#f1f2f3}
 
 @media (max-width:900px){
-  .fx #why,.fx #industries,.fx #about{background:rgba(20,22,24,.66)}
   .fx .pan .sec-head{margin:20px 0 20px}
 }
 @media (max-width:640px){
-  .fx .site3d{min-height:0;z-index:-2}
+  .fx .hero-run::after{height:80vh;height:80lvh}
+  .fx .site3d{min-height:0;height:100vh;height:100lvh;z-index:-2}
   .fx .hero{padding-top:max(60svh,360px)}
   .fx .hero-shade{z-index:0}
-  /* below the 3D window the hero is solid, then opens up again for the next section */
-  .fx .hero::after{content:"";position:absolute;inset:max(60svh,360px) 0 0;z-index:-1;background:linear-gradient(0deg,rgba(20,22,24,0),var(--bg) 110px)}
+  /* below the 3D window the hero is solid */
+  .fx .hero::after{content:"";position:absolute;inset:max(60svh,360px) 0 0;z-index:-1;background:var(--bg)}
 }
 
 /* the still photo sits behind the 3D, never over it */
@@ -564,7 +560,6 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 .pin3d:hover{background:var(--orange);border-color:var(--orange);color:#141618}
 .pin3d:hover::before{color:#141618}
 .hero.exploring .pins{visibility:hidden}
-.fx .pins{opacity:calc(1 - var(--g,0)*3)}
 .world-dip{position:absolute;inset:0;z-index:0;background:#17191b;opacity:0;pointer-events:none;transition:opacity .28s}
 .world-dip.on{opacity:1}
 .world{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:flex-start;max-width:1200px;width:100%;margin:0 auto;padding:92px 24px 16px;pointer-events:none}
@@ -608,4 +603,3 @@ input[type=range]{flex:1;accent-color:var(--orange)}
 @media (max-height:760px) and (min-width:641px){.world-body h2{font-size:44px}.world-text{margin:10px 0 16px;font-size:16px}}
 @media (min-width:901px){.hero .hero-inner>.eyebrow{max-width:560px;line-height:1.7}}
 .hero .eyebrow .dot{flex:none}
-.fx #divisions,.fx #interiors,.fx #management{background:rgba(20,22,24,.93)}

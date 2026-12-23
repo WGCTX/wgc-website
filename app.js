@@ -7,14 +7,14 @@
   /* ---------- nav ---------- */
   const nav = $(".nav");
   const sticky = $(".sticky-cta");
-  const startEl = $("#start");
+  const startEl = $("#start"), zoomRun = $(".hero-run"); // the stretch of scroll that zooms the 3D
   let ticking = false;
   const onScroll = () => {
     ticking = false;
     nav.classList.toggle("scrolled", scrollY > 30);
     // clientHeight, not innerHeight: on iPhone innerHeight changes as Safari's toolbar shrinks and grows
-    const vh = document.documentElement.clientHeight, start = startEl.getBoundingClientRect();
-    sticky.classList.toggle("show", scrollY > vh * 0.8 && (start.top > vh || start.bottom < 0));
+    const vh = document.documentElement.clientHeight, run = zoomRun ? zoomRun.offsetHeight - zoomRun.firstElementChild.offsetHeight : 0, start = startEl.getBoundingClientRect();
+    sticky.classList.toggle("show", scrollY > run + vh * 0.8 && (start.top > vh || start.bottom < 0));
   };
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();

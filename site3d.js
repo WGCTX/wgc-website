@@ -2322,6 +2322,8 @@ function start(host) {
   let cutaway = false; // true = roof lifted off ("Look inside")
   let uAz = 0, uPol = 0; // how far the visitor has turned away from the view the page set
   const zMin = () => (view?.world ? 0.5 : cutaway ? 0.18 : exploring ? 0.32 : ZMIN); // with the roof on, stop before the camera goes through it
+  const SCROLL_IN = 0.46; // how close the page scroll brings the camera (window.wgcZoom 0-1, set by scenes.js)
+  const zoomNow = () => Math.max(Math.min(zMin(), zoomGoal), zoomGoal * (1 - (1 - SCROLL_IN) * (window.wgcZoom || 0)));
   const zoomBy = (f) => { zoomGoal = Math.min(ZMAX, Math.max(zMin(), zoomGoal * f)); userAt = performance.now(); host.closest(".hero")?.classList.add("touched"); wake(); };
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoomBy(+b.dataset.zoom > 0 ? 0.8 : 1.25)));
   // Explore mode: like a game controller toggle. On: the scroll wheel zooms and a finger drags freely.
@@ -2416,15 +2418,16 @@ function start(host) {
   // name pins over the places: they follow the camera, and wait at the edge when their place is off to the side
   const pinTick = () => {
     const pins = window.wgcPins; if (!pins?.length) return;
-    const w = host.clientWidth, h = host.clientHeight, phone = w <= 640, down = document.documentElement.classList.contains("fx") ? scrollY : 0;
-    const x0 = phone ? 8 : w > 900 ? w * 0.47 : 16, y0 = phone ? 74 : 92, y1 = phone ? Math.max(innerHeight * 0.6, 360) - 96 : h - 250, used = [];
+    const w = host.clientWidth, h = host.clientHeight, phone = w <= 640, gone = Math.max(0, ((window.wgcLeave || 0) - 0.6) / 0.4); // once the words have faded, the names may use the whole width
+   
+    const x0 = phone ? 8 : w > 900 ? 16 + (w * 0.47 - 16) * (1 - gone) : 16, y0 = phone ? 108 : 112, y1 = phone ? Math.max(innerHeight * 0.6, 360) - 96 : h - 250, used = [];
     for (const q of pins) {
       hitP.fromArray(q.p).project(camera); q.w ||= q.el.offsetWidth;
       const rx = (hitP.x + 1) / 2 * w, ry = (1 - hitP.y) / 2 * h, X = Math.min(w - q.w / 2 - 12, Math.max(x0 + q.w / 2, rx)); let Y = Math.min(y1, Math.max(y0, ry));
       for (const u of used) if (Math.abs(u[0] - X) < (u[2] + q.w) / 2 + 6 && Math.abs(u[1] - Y) < 40) Y = u[1] + (Y >= u[1] || u[1] - 40 < y0 ? 40 : -40);
       used.push([X, Y, q.w]);
       const side = rx < X - 4 ? "l" : rx > X + 4 ? "r" : ""; if (q.side !== side) { q.side = side; q.el.dataset.side = side; }
-      q.el.style.transform = `translate(${X.toFixed(1)}px,${(Y + down).toFixed(1)}px) translate(-50%,-100%)`;
+      q.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;
     }
   };
   el.addEventListener("pointercancel", up);
@@ -2609,7 +2612,7 @@ function start(host) {
      place: "dig", "shop" (opens it up) or "room" (t is measured from its centre); grow: how much of it is built, 0-1;
      world: the visitor went there, so they can turn and zoom; spots: named points in it; trade: the one on show in the room;
      live: the scroll is turning the building, so follow it closely; mood: 0 day, 1 night; mid: centred above a caption.
-     window.wgcLeave (0-1): how far the opening screen has been scrolled away. */
+     window.wgcZoom (0-1): how far the scroll has zoomed in; window.wgcLeave (0-1): how far the opening words have cleared the way. */
   let drift = 0, polBack = null, liveFor = 0;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const offsetOf = (n) => (n === "room" ? SX : 0); // the room is measured from its own centre
@@ -2637,7 +2640,7 @@ function start(host) {
       const [m, ty] = FRAME[Math.min(stage, 6)];
       if (v) { az = v.az; pol = v.pol; rMul = v.r; target.set(v.t[0] + offsetOf(v.place), v.t[1], v.t[2]); }
       else { az = HOME; pol = polBack ?? pol; polBack = null; rMul = m; target.set(0, ty, 14); }
-      zoom = 1; spin = 0;
+      zoom = zoomNow(); spin = 0;
     }
     if (was || v || snap) wake();
   };
@@ -2688,7 +2691,7 @@ function start(host) {
     if (mood !== moodGoal) setMood(Math.abs(mood - moodGoal) < 0.002 ? moodGoal : damp(mood, moodGoal, 7, dt));
     const gx = view?.mid ? 0 : shift * (1 - (window.wgcLeave || 0)), gy = view?.mid ? Math.max(lift, 0.1) : lift;
     if (Math.abs(gx - offX) + Math.abs(gy - offY) > 2e-4) { offX = damp(offX, gx, view ? 4 : 9, dt); offY = damp(offY, gy, 4, dt); frameUp(); }
-    zoom = damp(zoom, view && !view.world ? 1 : zoomGoal, view && !view.world ? 2.6 : 6, dt);
+    zoom = damp(zoom, zoomNow(), 7, dt);
     const r = base * rMul * zoom;
     camera.position.set(target.x + r * Math.sin(pol) * Math.sin(az), target.y + r * Math.cos(pol), target.z + r * Math.sin(pol) * Math.cos(az));
     camera.lookAt(target);
